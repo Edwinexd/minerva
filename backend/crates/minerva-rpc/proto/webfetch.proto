@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package minerva.webfetch.v1;
+
+// Fetches a document someone linked to (an external course syllabus) and
+// reads its text. Runs in its own pod with no credentials and egress
+// limited to the public web, so neither the fetch nor the parsing of what
+// comes back happens in the api. See docs/ARCHITECTURE.md.
+service WebFetch {
+  rpc Fetch(FetchRequest) returns (FetchResponse);
+}
+
+message FetchRequest {
+  // The http(s) URL as the user typed it.
+  string url = 1;
+  // Largest body to accept; the service caps it at its own ceiling too.
+  uint64 max_bytes = 2;
+}
+
+message FetchResponse {
+  oneof result {
+    Document document = 1;
+    Failure failure = 2;
+  }
+}
+
+message Document {
+  // A readable file name: the page's title, else the URL's last segment.
+  string filename = 1;
+  // `application/pdf`, `text/html` or `text/plain`.
+  string mime_type = 2;
+  // What to store: a PDF from its header on, text decoded to UTF-8.
+  bytes body = 3;
+  // The document's text; a PDF's carries `[Page N]` markers.
+  string text = 4;
+}
+
+message Failure {
+  Reason reason = 1;
+  // The remote status, for `HTTP_STATUS`.
+  uint32 http_status = 2;
+}
+
+enum Reason {
+  REASON_UNSPECIFIED = 0;
+  // Not an http(s) URL with a host.
+  INVALID_URL = 1;
+  // A non-public address, a port other than 80 or 443, or Minerva itself.
+  BLOCKED = 2;
+  UNREACHABLE = 3;
+  HTTP_STATUS = 4;
+  TOO_LARGE = 5;
+  // Neither a PDF, a web page nor plain text.
+  UNSUPPORTED = 6;
+  // A page nested too deeply to parse safely.
+  TOO_DEEP = 7;
+  // Nothing readable in it (a scanned PDF, an empty page).
+  NO_TEXT = 8;
+}

@@ -530,6 +530,14 @@ def score_row(row: dict, case: dict, syllabus: str) -> dict:
     s["verdict_ok"] = cand["verdict"] == case["expected_verdict"]
 
     outcomes, dropped = case["outcomes"], set(case["dropped"])
+    # The share of the plan's outcomes the syllabus kept is the overlap a
+    # case is built to have; the estimate should hold it within 15 points.
+    expected = 100 * (1 - len(dropped) / len(outcomes))
+    r = cand.get("overlap_percent")
+    if r:
+        s["overlap_mid"] = (r["low"] + r["high"]) / 2
+        s["overlap_error"] = abs(s["overlap_mid"] - expected)
+        s["overlap_ok"] = r["low"] - 15 <= expected <= r["high"] + 15
     hit, labels, exact, binary = set(), 0, 0, 0
     cites = {"dsv_ok": 0, "dsv_checked": 0, "ext_ok": 0, "ext_checked": 0, "no_page": 0}
     for o in cand["outcomes"]:
@@ -611,6 +619,10 @@ def score(args) -> None:
         ("rows matching no outcome (mean)", lambda g: mean(s.get("unmatched_rows") for s in g)),
         ("coverage label exact", lambda g: mean(s.get("coverage_exact") for s in g)),
         ("coverage covered/not right", lambda g: mean(s.get("coverage_binary") for s in g)),
+        ("overlap estimate given", lambda g: f"{sum(1 for s in g if 'overlap_mid' in s)}/{len(g)}"),
+        ("overlap estimate % (mean middle)", lambda g: mean(s.get("overlap_mid") for s in g)),
+        ("overlap estimate off by (mean points)", lambda g: mean(s.get("overlap_error") for s in g)),
+        ("expected overlap within range +-15", lambda g: rate(g, "overlap_ok")),
         (
             "DSV page citations right",
             lambda g: f"{sum(s.get('dsv_ok', 0) for s in g)}/{sum(s.get('dsv_checked', 0) for s in g)}",

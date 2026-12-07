@@ -138,6 +138,14 @@
   "attachment": {
     "too_many": "Ett ärende kan ha högst {{max}} filer.",
     "unsupported_type": "Filer av typen .{{ext}} stöds inte. Använd PDF, text eller HTML.",
-    "no_text": "Ingen text kunde läsas ur filen. Om den är inskannad, exportera den som en text-PDF först."
+    "no_text": "Ingen text kunde läsas ur filen. Om den är inskannad, exportera den som en text-PDF först.",
+    "url_invalid": "Det är ingen webbadress. Klistra in en länk som börjar med https://.",
+    "url_blocked": "Länkar kan bara peka på en publik webbplats (en vanlig http- eller https-adress), inte på Minerva eller en intern adress.",
+    "url_unreachable": "Sidan kunde inte hämtas. Kontrollera länken, eller ladda ner kursplanen och bifoga filen.",
+    "url_status": "Webbplatsen svarade med ett fel ({{status}}). Kontrollera länken, eller ladda ner kursplanen och bifoga filen.",
+    "url_unsupported": "Länken är varken en PDF eller en webbsida. Ladda ner kursplanen och bifoga filen.",
+    "url_too_large": "Filen bakom länken är större än {{max_mb}} MB.",
+    "too_deep": "Sidan är för djupt nästlad för att kunna läsas. Ladda ner kursplanen och bifoga filen.",
+    "url_unavailable": "Det går inte att hämta länkar just nu. Ladda ner kursplanen och bifoga filen."
   }
 }

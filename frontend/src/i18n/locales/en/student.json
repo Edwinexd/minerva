@@ -168,14 +168,18 @@
   },
   "attachments": {
     "startTitle": "Compare a course",
-    "startHint": "Attach the syllabus of a course the student took elsewhere and Minerva compares it with DSV course plans and SU's rules. To ask about the rules only, write below.",
+    "startHint": "Attach the syllabus of a course the student took elsewhere, or paste a link to it, and Minerva compares it with DSV course plans and SU's rules. To ask about the rules only, write below.",
     "attachFirst": "Attach syllabus",
     "attachAnother": "Attach another file",
     "uploading": "Uploading...",
     "listLabel": "Files in this chat",
     "remove": "Remove {{name}}",
     "noText": "No text could be read from this file",
-    "formats": "PDF, text or HTML."
+    "formats": "PDF, text or HTML.",
+    "urlLabel": "or paste a link to the syllabus:",
+    "addUrl": "Add link",
+    "fetching": "Fetching...",
+    "openSource": "Open the original of {{name}} (opens in a new tab)"
   },
   "creditTransfer": {
     "opensInNewTab": "opens in a new tab",
@@ -227,7 +231,8 @@
     "coverage": {
       "covered": "Covered",
       "partly": "Partly",
-      "gap": "Gap"
+      "gap": "Gap",
+      "partlyPercent": "Partly, about {{percent}} %"
     },
     "assessment": {
       "cite": "{{doc}} p.{{page}}",
@@ -256,7 +261,12 @@
       "ruledOut_one": "{{count}} more DSV course searched, no meaningful overlap",
       "ruledOut_other": "{{count}} more DSV courses searched, no meaningful overlap",
       "analysis": "What overlaps and what is missing",
-      "rulesTitle": "What SU's rules say"
+      "rulesTitle": "What SU's rules say",
+      "estimatedOverlap": "Estimated overlap",
+      "percent": "about {{value}} %",
+      "percentRange": "about {{low}}-{{high}} %",
+      "overlapCredits": "about {{credits}} of {{total}} hp",
+      "sourcePage": "Original link"
     },
     "plans": {
       "search": "Search plans by code, name or content",

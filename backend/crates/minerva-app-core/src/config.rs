@@ -51,6 +51,10 @@ pub struct Config {
     /// gRPC URL of the remote `minerva-reranker` service. Same
     /// semantics as `embedder_url`.
     pub reranker_url: Option<String>,
+    /// gRPC URL of the isolated `minerva-webfetch` service, which fetches
+    /// and reads documents users link to. Unset, attaching a syllabus by
+    /// link is unavailable: the api never fetches a user's URL itself.
+    pub webfetch_url: Option<String>,
     /// Whether this binary should run the document-processing worker
     /// loop (`worker::start`). Default true so the pre-Phase-3 image
     /// keeps working unchanged; flipped to `false` on the api during
@@ -126,6 +130,9 @@ impl Config {
                 .ok()
                 .filter(|s| !s.is_empty()),
             reranker_url: env::var("MINERVA_RERANKER_URL")
+                .ok()
+                .filter(|s| !s.is_empty()),
+            webfetch_url: env::var("MINERVA_WEBFETCH_URL")
                 .ok()
                 .filter(|s| !s.is_empty()),
             // Default `true` so an old image / unflipped env keeps the

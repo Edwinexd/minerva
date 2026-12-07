@@ -3317,6 +3317,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "minerva-extract"
+version = "0.1.0"
+dependencies = [
+ "ego-tree",
+ "encoding_rs",
+ "pdf-extract",
+ "scraper",
+ "tracing",
+]
+
+[[package]]
 name = "minerva-fetcher"
 version = "0.1.0"
 dependencies = [
@@ -3373,7 +3384,7 @@ dependencies = [
  "minerva-catalog",
  "minerva-core",
  "minerva-db",
- "pdf-extract",
+ "minerva-extract",
  "qdrant-client",
  "reqwest 0.13.5",
  "scraper",
@@ -3492,6 +3503,26 @@ dependencies = [
  "urlencoding",
  "uuid",
  "wiremock",
+]
+
+[[package]]
+name = "minerva-webfetch"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dotenvy",
+ "metrics",
+ "minerva-extract",
+ "minerva-metrics",
+ "minerva-rpc",
+ "reqwest 0.13.5",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tracing",
+ "tracing-subscriber",
+ "urlencoding",
 ]
 
 [[package]]

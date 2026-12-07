@@ -8,5 +8,5 @@ pub mod chunker;
 pub mod classifier;
 pub mod embedder;
 pub mod figures;
-pub mod pdf;
+pub use minerva_extract::{html, pdf};
 pub mod pipeline;

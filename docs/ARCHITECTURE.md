@@ -128,6 +128,16 @@ the API can scale without carrying model weights:
   downloads the chosen video into the visual extraction staging window.
   Database and staging volume only; its image alone carries ffmpeg and
   tesseract. See "Visual extraction pipeline" below.
+- **minerva-webfetch** fetches and reads documents users link to (an
+  external course syllabus) over gRPC for the api, which never fetches a
+  user's URL itself. It is isolated for security rather than memory: no
+  database, no secrets, no service account token, a read-only root, and the
+  namespace's one NetworkPolicy, which allows egress only to DNS and TCP
+  80/443 outside every private and reserved range and ingress only from
+  the api and Prometheus. In code it checks every redirect hop, pins
+  connections to the addresses it checked, refuses Minerva's own host, and
+  caps body size, nesting depth (before parsing), concurrency and time.
+  See "Link fetching (minerva-webfetch)" in `AGENTS.md`.
 - **minerva-embedder** and **minerva-reranker** are stateless gRPC (tonic)
   model servers, each owning its own FastEmbed / cross-encoder LRU and
   HuggingFace cache. They are internal-only (ClusterIP, no ingress). Caller
@@ -426,8 +436,8 @@ and the rule search's only index; card facts and full plan text come from
 the archive tables.
 
 **A turn.** Staff attach the external syllabus (`conversation_attachments`,
-text extracted at upload, never added to the shared index) and write a
-note. `credit_transfer::prepare` builds the corpus once per turn:
+uploaded, or fetched and read by the isolated `minerva-webfetch` from a
+link, never added to the shared index) and write a note. `credit_transfer::prepare` builds the corpus once per turn:
 
 - the attachments in full;
 - up to five candidate plans, only when a file is attached: codes named
@@ -451,7 +461,10 @@ prose answer. The reply is one schema-bound call
 codes are dropped, pages outside a document cleared, rule points citing
 no given excerpt dropped; DSV credits, level, name, version and modules
 come from the archive, and whether credits and level match is decided in
-code. The structure goes to `case_assessments` and is drawn as cards;
+code. The model's estimate of how much of each DSV course is covered (a
+percentage range, plus a percentage per partly covered outcome) is held to
+the verdict's band, and its middle is turned into DSV credits from the
+archive. The structure goes to `case_assessments` and is drawn as cards;
 the message text is a plain rendering for follow-ups and exports. A
 comparison describes overlap and gaps, never a decision to grant.
 

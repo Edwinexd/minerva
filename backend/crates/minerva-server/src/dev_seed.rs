@@ -1019,16 +1019,18 @@ fn seed_assessment() -> serde_json::Value {
         serde_json::json!({
             "dsv_outcome": dsv, "dsv_page": page, "external_outcome": ext,
             "external_page": ext.map(|_| 2), "coverage": coverage,
+            "percent": (coverage == "partly").then_some(30),
         })
     };
     let rule = "https://medarbetare.su.se/download/18.6e819c2d18d872f98df3cae0/1708691795277/\
         Regler_och_handlaggningsordning_for_tillgodoraknande_2023.pdf";
     serde_json::json!({
-        "version": 2,
+        "version": 3,
         "language": "en",
         "summary": "DD1337 covers most of IB130N's programming and computer systems outcomes at the same level, but not its networking outcomes. Under SU's rules the remaining question is whether the missing networking part is a substantial difference.",
         "external_courses": [{
             "file": "DD1337_kursplan.pdf", "attachment_id": null, "url": null,
+            "source_url": "https://www.kth.se/student/kurser/kurs/kursplan/DD1337-20262.pdf",
             "code": "DD1337", "name": "Programmeringsteknik", "institution": "KTH",
             "credits": 7.5, "level": "G1N", "level_note": "First cycle",
             "outcome_count": 6, "examination": "lab assignments and a written exam",
@@ -1045,6 +1047,8 @@ fn seed_assessment() -> serde_json::Value {
                 "verdict": "partial",
                 "verdict_reason": "The programming, algorithm and data representation outcomes are covered at the same level. Operating systems are covered only as command-line use, and networking is absent from DD1337.",
                 "overlap_note": "3 of 5 outcomes covered",
+                "overlap_percent": { "low": 55, "high": 70 },
+                "overlap_credits": 4.5,
                 "outcomes": [
                     outcome("Describe how data is represented in a computer", 1, Some("Explain binary representation of numbers and text"), "covered"),
                     outcome("Write simple programs", 1, Some("Write structured programs using selection, iteration and functions"), "covered"),
@@ -1065,6 +1069,8 @@ fn seed_assessment() -> serde_json::Value {
                 "verdict": "none",
                 "verdict_reason": "IB440C builds on a first programming course; DD1337 is that first course.",
                 "overlap_note": "Shared topic area only (1 of 4 outcomes)",
+                "overlap_percent": { "low": 10, "high": 20 },
+                "overlap_credits": 1.0,
                 "outcomes": [
                     outcome("Write programs with a graphical user interface", 1, None, "gap"),
                     outcome("Use collection classes from the standard library", 1, Some("Use lists and dictionaries"), "partly"),

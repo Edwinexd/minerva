@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO conversation_attachments\n               (id, conversation_id, uploaded_by, filename, mime_type, size_bytes,\n                content_hash, extracted_text)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n           RETURNING id, conversation_id, uploaded_by, filename, mime_type, size_bytes,\n                     content_hash, extracted_text, created_at",
+  "query": "SELECT id, conversation_id, uploaded_by, filename, mime_type, size_bytes,\n                  content_hash, extracted_text, source_url, created_at\n           FROM conversation_attachments\n           WHERE conversation_id = $1\n           ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "source_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conversation_attachments",
+            "name": "source_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -105,14 +116,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Uuid",
-        "Text",
-        "Text",
-        "Int8",
-        "Text",
-        "Text"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -124,8 +128,9 @@
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "4fa3252de9ad2af227bdcdfbaec3859b97102f665d32208117e7179f3c9c4814"
+  "hash": "485e9621f740a77f7353c507255df63efddde3c5c538a50129dc2c45ece1f554"
 }

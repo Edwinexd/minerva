@@ -1,0 +1,75 @@
+# The one NetworkPolicy in the namespace, so it selects only the
+# webfetch pod and changes nothing for the others.
+#
+# The pod fetches URLs users type, so its egress is what keeps a link from
+# reaching the cluster: DNS to CoreDNS, and otherwise only ports 80/443 on
+# addresses outside every private, shared, loopback, link-local and
+# reserved range (the pod and service CIDRs are inside 10/8). The node's
+# own public address stays reachable on 80/443 only, where Apache serves
+# the public site; the service refuses that host in code as well
+# (MINERVA_WEBFETCH_REFUSE_HOSTS). Ingress: the api's gRPC calls and
+# Prometheus scraping metrics. k3s enforces this with its embedded
+# kube-router policy controller.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minerva-webfetch
+  namespace: minerva
+spec:
+  podSelector:
+    matchLabels:
+      app: minerva-webfetch
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: minerva-app
+      ports:
+        - protocol: TCP
+          port: 50053
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443

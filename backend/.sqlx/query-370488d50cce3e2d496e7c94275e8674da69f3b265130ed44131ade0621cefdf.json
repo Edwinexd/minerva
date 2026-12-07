@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM conversation_attachments\n           WHERE conversation_id = $1 AND id = $2\n           RETURNING id, conversation_id, uploaded_by, filename, mime_type, size_bytes,\n                     content_hash, extracted_text, created_at",
+  "query": "DELETE FROM conversation_attachments\n           WHERE conversation_id = $1 AND id = $2\n           RETURNING id, conversation_id, uploaded_by, filename, mime_type, size_bytes,\n                     content_hash, extracted_text, source_url, created_at",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "source_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conversation_attachments",
+            "name": "source_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -118,8 +129,9 @@
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "f4e1447c3f4c8eddd93fb5a3d6754dabc5fec2b6d3dc39724c3593241484a54b"
+  "hash": "370488d50cce3e2d496e7c94275e8674da69f3b265130ed44131ade0621cefdf"
 }

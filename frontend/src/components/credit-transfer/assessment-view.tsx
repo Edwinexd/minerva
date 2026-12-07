@@ -107,6 +107,20 @@ function ExternalFacts({ course }: { course: ExternalCourse }) {
         {t("creditTransfer.assessment.externalCourse")}:
       </span>{" "}
       {name}. {parts.join(". ")}.
+      {course.source_url && (
+        <>
+          {" "}
+          <a
+            href={course.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-foreground"
+          >
+            {t("creditTransfer.assessment.sourcePage")}
+            <span className="sr-only"> ({t("creditTransfer.opensInNewTab")})</span>
+          </a>
+        </>
+      )}
       {course.url && (
         <>
           {" "}
@@ -219,6 +233,22 @@ function CandidateCard({
               {t(`creditTransfer.match.${c.level_match}`)}
             </StatusBadge>
           </Fact>
+          {c.overlap_percent && (
+            <Fact label={t("creditTransfer.assessment.estimatedOverlap")}>
+              {c.overlap_percent.low === c.overlap_percent.high
+                ? t("creditTransfer.assessment.percent", { value: c.overlap_percent.low })
+                : t("creditTransfer.assessment.percentRange", c.overlap_percent)}
+              {c.overlap_credits != null && c.dsv_credits != null && (
+                <span className="font-normal text-muted-foreground">
+                  {", "}
+                  {t("creditTransfer.assessment.overlapCredits", {
+                    credits: credits(c.overlap_credits),
+                    total: credits(c.dsv_credits),
+                  })}
+                </span>
+              )}
+            </Fact>
+          )}
           <Fact label={t("creditTransfer.assessment.outcomesCovered")}>
             {t("creditTransfer.assessment.coveredOf", { covered, total: c.outcomes.length })}
             {partly > 0 && (
@@ -277,7 +307,9 @@ function CandidateCard({
                     </td>
                     <td className="py-2">
                       <StatusBadge tone={COVERAGE_TONE[o.coverage]}>
-                        {t(`creditTransfer.coverage.${o.coverage}`)}
+                        {o.coverage === "partly" && o.percent != null
+                          ? t("creditTransfer.coverage.partlyPercent", { percent: o.percent })
+                          : t(`creditTransfer.coverage.${o.coverage}`)}
                       </StatusBadge>
                     </td>
                   </tr>

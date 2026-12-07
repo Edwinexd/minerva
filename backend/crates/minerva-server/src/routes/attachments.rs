@@ -12,7 +12,7 @@ use axum::extract::{Extension, Multipart, Path, State};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use minerva_core::models::{User, WorkspaceKind};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -37,6 +37,8 @@ pub fn router() -> Router<AppState> {
                 super::documents::UPLOAD_BODY_LIMIT_CEILING as usize,
             )),
         )
+        .route("/conversations/attachments/url", post(start_with_url))
+        .route("/conversations/{cid}/attachments/url", post(add_url))
         .route(
             "/conversations/{cid}/attachments",
             post(add_attachment)
@@ -72,6 +74,8 @@ pub(crate) struct AttachmentResponse {
     /// Length of the extracted text, so the UI can flag a scan that
     /// yielded next to nothing.
     text_chars: usize,
+    /// The link the file was fetched from, when it was not uploaded.
+    source_url: Option<String>,
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -84,6 +88,7 @@ impl From<minerva_db::queries::conversation_attachments::AttachmentRow> for Atta
             mime_type: a.mime_type,
             size_bytes: a.size_bytes,
             text_chars: a.extracted_text.chars().count(),
+            source_url: a.source_url,
             created_at: a.created_at,
         }
     }
@@ -106,6 +111,35 @@ async fn start_with_attachment(
         return Err(AppError::NotFound);
     }
     let upload = read_upload(&state, multipart).await?;
+    start(&state, workspace_id, &user, upload).await
+}
+
+#[derive(Deserialize)]
+struct UrlBody {
+    url: String,
+}
+
+/// Start a new case from a link to its first syllabus.
+async fn start_with_url(
+    State(state): State<AppState>,
+    Extension(user): Extension<User>,
+    Path(workspace_id): Path<Uuid>,
+    Json(body): Json<UrlBody>,
+) -> Result<Json<StartResponse>, AppError> {
+    let workspace = super::chat::verify_course_access_pub(&state, workspace_id, user.id).await?;
+    if !kind_uses_attachments(&workspace.kind) {
+        return Err(AppError::NotFound);
+    }
+    let upload = fetch_url(&state, &body.url).await?;
+    start(&state, workspace_id, &user, upload).await
+}
+
+async fn start(
+    state: &AppState,
+    workspace_id: Uuid,
+    user: &User,
+    upload: Upload,
+) -> Result<Json<StartResponse>, AppError> {
     let conversation = minerva_db::queries::conversations::create(
         &state.db,
         Uuid::new_v4(),
@@ -113,7 +147,7 @@ async fn start_with_attachment(
         user.id,
     )
     .await?;
-    let attachment = store(&state, workspace_id, conversation.id, user.id, upload).await?;
+    let attachment = store(state, workspace_id, conversation.id, user.id, upload).await?;
     Ok(Json(StartResponse {
         conversation_id: conversation.id,
         attachment,
@@ -126,7 +160,34 @@ async fn add_attachment(
     Path((workspace_id, cid)): Path<(Uuid, Uuid)>,
     multipart: Multipart,
 ) -> Result<Json<AttachmentResponse>, AppError> {
-    own_conversation(&state, workspace_id, cid, &user).await?;
+    room_for_another(&state, workspace_id, cid, &user).await?;
+    let upload = read_upload(&state, multipart).await?;
+    Ok(Json(
+        store(&state, workspace_id, cid, user.id, upload).await?,
+    ))
+}
+
+/// Attach a syllabus by its link.
+async fn add_url(
+    State(state): State<AppState>,
+    Extension(user): Extension<User>,
+    Path((workspace_id, cid)): Path<(Uuid, Uuid)>,
+    Json(body): Json<UrlBody>,
+) -> Result<Json<AttachmentResponse>, AppError> {
+    room_for_another(&state, workspace_id, cid, &user).await?;
+    let upload = fetch_url(&state, &body.url).await?;
+    Ok(Json(
+        store(&state, workspace_id, cid, user.id, upload).await?,
+    ))
+}
+
+async fn room_for_another(
+    state: &AppState,
+    workspace_id: Uuid,
+    cid: Uuid,
+    user: &User,
+) -> Result<(), AppError> {
+    own_conversation(state, workspace_id, cid, user).await?;
     let existing = minerva_db::queries::conversation_attachments::list(&state.db, cid).await?;
     if existing.len() >= MAX_ATTACHMENTS_PER_CONVERSATION {
         return Err(AppError::bad_request_with(
@@ -134,10 +195,7 @@ async fn add_attachment(
             [("max", MAX_ATTACHMENTS_PER_CONVERSATION.to_string())],
         ));
     }
-    let upload = read_upload(&state, multipart).await?;
-    Ok(Json(
-        store(&state, workspace_id, cid, user.id, upload).await?,
-    ))
+    Ok(())
 }
 
 async fn list_attachments(
@@ -256,6 +314,72 @@ struct Upload {
     filename: String,
     mime_type: String,
     bytes: axum::body::Bytes,
+    source_url: Option<String>,
+    /// Text already read from it (by `minerva-webfetch`, for a link);
+    /// otherwise `store` extracts it.
+    text: Option<String>,
+}
+
+/// Client of the isolated `minerva-webfetch` service, built once from
+/// `MINERVA_WEBFETCH_URL`; `None` when unset.
+fn webfetch(state: &AppState) -> Option<&'static minerva_rpc::WebFetchClient> {
+    static CLIENT: std::sync::OnceLock<Option<minerva_rpc::WebFetchClient>> =
+        std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            let url = state.config.webfetch_url.as_deref()?;
+            minerva_rpc::WebFetchClient::connect(url)
+                .map_err(|e| tracing::error!("webfetch: {e}"))
+                .ok()
+        })
+        .as_ref()
+}
+
+/// Have the `minerva-webfetch` service fetch and read a syllabus someone
+/// linked to. The api never fetches the URL or parses what it returns
+/// itself: that service runs with no credentials and reaches only the
+/// public web.
+async fn fetch_url(state: &AppState, input: &str) -> Result<Upload, AppError> {
+    use minerva_rpc::proto::webfetch::Reason;
+    use minerva_rpc::webfetch::FetchFailure;
+
+    let client =
+        webfetch(state).ok_or_else(|| AppError::bad_request("attachment.url_unavailable"))?;
+    let max_bytes = crate::system_defaults::max_upload_bytes(&state.db).await;
+    let document = client
+        .fetch(input.trim(), max_bytes.max(0) as u64)
+        .await
+        .map_err(|e| match e {
+            FetchFailure::Refused(reason, status) => match reason {
+                Reason::InvalidUrl => AppError::bad_request("attachment.url_invalid"),
+                Reason::Blocked => AppError::bad_request("attachment.url_blocked"),
+                Reason::HttpStatus => AppError::bad_request_with(
+                    "attachment.url_status",
+                    [("status", status.to_string())],
+                ),
+                Reason::TooLarge => AppError::bad_request_with(
+                    "attachment.url_too_large",
+                    [("max_mb", (max_bytes / 1_000_000).to_string())],
+                ),
+                Reason::Unsupported => AppError::bad_request("attachment.url_unsupported"),
+                Reason::TooDeep => AppError::bad_request("attachment.too_deep"),
+                Reason::NoText => AppError::bad_request("attachment.no_text"),
+                Reason::Unreachable | Reason::Unspecified => {
+                    AppError::bad_request("attachment.url_unreachable")
+                }
+            },
+            FetchFailure::Service(detail) => {
+                tracing::warn!("webfetch: {detail}");
+                AppError::bad_request("attachment.url_unavailable")
+            }
+        })?;
+    Ok(Upload {
+        filename: document.filename,
+        mime_type: document.mime_type,
+        bytes: document.body.into(),
+        source_url: Some(input.trim().to_string()),
+        text: Some(document.text),
+    })
 }
 
 async fn read_upload(state: &AppState, mut multipart: Multipart) -> Result<Upload, AppError> {
@@ -276,6 +400,8 @@ async fn read_upload(state: &AppState, mut multipart: Multipart) -> Result<Uploa
                 filename,
                 mime_type,
                 bytes,
+                source_url: None,
+                text: None,
             });
         } else {
             let _ = field.bytes().await;
@@ -329,17 +455,28 @@ async fn store(
         // PDFs keep their page breaks as `[Page N]` markers, so an
         // assessment can cite the page an outcome is stated on.
         let is_pdf = ext == "pdf";
+        let is_html = matches!(ext, "html" | "htm");
+        let read = upload.text.clone();
         let text = tokio::task::spawn_blocking(move || {
-            if is_pdf {
+            let no_text = |_| AppError::bad_request("attachment.no_text");
+            if let Some(text) = read {
+                Ok(text)
+            } else if is_pdf {
                 minerva_pipeline::pdf::extract_pages(&path_buf)
                     .map(|pages| minerva_pipeline::pdf::mark_pages(&pages))
+                    .map_err(no_text)
+            } else if is_html {
+                let raw = std::fs::read(&path_buf)
+                    .map_err(|e| AppError::Internal(format!("reading upload: {e}")))?;
+                minerva_pipeline::html::page_text(&minerva_pipeline::html::decode(&raw, None))
+                    .map(|(_, text)| text)
+                    .map_err(|_| AppError::bad_request("attachment.too_deep"))
             } else {
-                minerva_pipeline::pipeline::extract_document_text(&path_buf)
+                minerva_pipeline::pipeline::extract_document_text(&path_buf).map_err(no_text)
             }
         })
         .await
-        .map_err(|e| AppError::Internal(format!("extraction task failed: {e}")))?
-        .map_err(|_| AppError::bad_request("attachment.no_text"))?;
+        .map_err(|e| AppError::Internal(format!("extraction task failed: {e}")))??;
         let text = text.trim();
         if text.is_empty() {
             return Err(AppError::bad_request("attachment.no_text"));
@@ -356,6 +493,7 @@ async fn store(
                 size_bytes: upload.bytes.len() as i64,
                 content_hash: &minerva_pipeline::pipeline::compute_content_hash(&upload.bytes),
                 extracted_text: &text,
+                source_url: upload.source_url.as_deref(),
             },
         )
         .await?;

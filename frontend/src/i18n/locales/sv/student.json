@@ -168,14 +168,18 @@
   },
   "attachments": {
     "startTitle": "Jämför en kurs",
-    "startHint": "Bifoga kursplanen för en kurs som studenten läst någon annanstans så jämför Minerva den med DSV:s kursplaner och SU:s regler. Vill du bara fråga om reglerna skriver du nedan.",
+    "startHint": "Bifoga kursplanen för en kurs som studenten läst någon annanstans, eller klistra in en länk till den, så jämför Minerva den med DSV:s kursplaner och SU:s regler. Vill du bara fråga om reglerna skriver du nedan.",
     "attachFirst": "Bifoga kursplan",
     "attachAnother": "Bifoga en fil till",
     "uploading": "Laddar upp...",
     "listLabel": "Filer i chatten",
     "remove": "Ta bort {{name}}",
     "noText": "Ingen text kunde läsas ur filen",
-    "formats": "PDF, text eller HTML."
+    "formats": "PDF, text eller HTML.",
+    "urlLabel": "eller klistra in en länk till kursplanen:",
+    "addUrl": "Lägg till länk",
+    "fetching": "Hämtar...",
+    "openSource": "Öppna originalet till {{name}} (öppnas i en ny flik)"
   },
   "creditTransfer": {
     "opensInNewTab": "öppnas i en ny flik",
@@ -227,7 +231,8 @@
     "coverage": {
       "covered": "Täckt",
       "partly": "Delvis",
-      "gap": "Saknas"
+      "gap": "Saknas",
+      "partlyPercent": "Delvis, cirka {{percent}} %"
     },
     "assessment": {
       "cite": "{{doc}} s.{{page}}",
@@ -256,7 +261,12 @@
       "ruledOut_one": "{{count}} DSV-kurs till genomsökt, ingen tydlig överlappning",
       "ruledOut_other": "{{count}} DSV-kurser till genomsökta, ingen tydlig överlappning",
       "analysis": "Vad som överlappar och vad som saknas",
-      "rulesTitle": "Vad SU:s regler säger"
+      "rulesTitle": "Vad SU:s regler säger",
+      "estimatedOverlap": "Uppskattad överlappning",
+      "percent": "cirka {{value}} %",
+      "percentRange": "cirka {{low}}-{{high}} %",
+      "overlapCredits": "cirka {{credits}} av {{total}} hp",
+      "sourcePage": "Ursprunglig länk"
     },
     "plans": {
       "search": "Sök kursplaner på kod, namn eller innehåll",

@@ -18,6 +18,9 @@ resources:
   - worker.yaml
   - scheduler.yaml
   - fetcher.yaml
+  - webfetch.yaml
+  - webfetch-svc.yaml
+  - webfetch-netpol.yaml
   - backup.yaml
   - qdrant-backup.yaml
   - image-prune.yaml

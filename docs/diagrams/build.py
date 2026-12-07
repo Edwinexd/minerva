@@ -223,6 +223,13 @@ def system_overview() -> graphviz.Digraph:
         _box(c, "reranker", "minerva-reranker", icon="huggingface",
              subtitle="cross-encoder LRU")
 
+    # Isolated: fetches links users type, so it holds nothing (no DB, no
+    # secrets) and its NetworkPolicy allows only DNS and public 80/443.
+    with g.subgraph(name="cluster_webfetch") as c:
+        c.attr(label="Isolated (NetworkPolicy: public 80/443 only)", **CLUSTER_BASE)
+        _box(c, "webfetch", "minerva-webfetch", icon="rust",
+             subtitle="fetch + read linked syllabuses<BR/>no DB, no secrets")
+
     with g.subgraph(name="cluster_state") as c:
         c.attr(label="Stateful", **CLUSTER_BASE)
         _box(c, "pg", "PostgreSQL 16", icon="postgres")
@@ -249,6 +256,8 @@ def system_overview() -> graphviz.Digraph:
              subtitle="utbildning.su.se planarkiv")
         _box(c, "regelboken", "Regelboken",
              subtitle="SU rulebook, education section")
+        _box(c, "public_web", "public web",
+             subtitle="syllabuses staff link to")
 
     with g.subgraph(name="cluster_olympus") as c:
         c.attr(label="Olympus (DSV Slurm, L40S GPUs)", **CLUSTER_BASE)
@@ -277,6 +286,11 @@ def system_overview() -> graphviz.Digraph:
     # owns no model weights; it reaches the embedder / reranker pods.
     g.edge("api", "embedder", label="gRPC")
     g.edge("api", "reranker", label="gRPC")
+
+    # A link a user pasted is fetched and read by the isolated pod, never
+    # by the api; the api stores what comes back.
+    g.edge("api", "webfetch", label="gRPC fetch")
+    g.edge("webfetch", "public_web", label="80/443")
 
     # Worker: claim queue, write vectors, read/write blobs, embed via gRPC
     # (or OpenAI for openai-provider courses), classify + KG-link via LLM.
@@ -675,7 +689,9 @@ def credit_transfer() -> graphviz.Digraph:
              subtitle="scheduler, hourly: deletes chats<BR/>past case_retention_days")
         _box(c, "note", "staff note", shape="stadium")
         _box(c, "attach", "external syllabus", icon="postgres",
-             subtitle="conversation_attachments,<BR/>text extracted at upload,<BR/>never in the shared index")
+             subtitle="conversation_attachments,<BR/>uploaded or fetched from a link,<BR/>never in the shared index")
+        _box(c, "webfetch", "minerva-webfetch", icon="rust",
+             subtitle="isolated pod: fetches the link,<BR/>reads PDF / HTML text")
 
     with g.subgraph(name="cluster_prepare") as c:
         c.attr(label="credit_transfer::prepare (once per turn)", **CLUSTER_BASE)
@@ -702,7 +718,7 @@ def credit_transfer() -> graphviz.Digraph:
     with g.subgraph(name="cluster_finalize") as c:
         c.attr(label="common::finalize", **CLUSTER_BASE)
         _box(c, "check", "check the comparison", shape="diamond", bold=False,
-             subtitle="drop unknown codes and uncited rule points,<BR/>clear out-of-range pages; credits, level,<BR/>modules from the archive; matches in code")
+             subtitle="drop unknown codes and uncited rule points,<BR/>clear out-of-range pages; credits, level,<BR/>modules from the archive; matches in code;<BR/>overlap % held to the verdict, hp from the archive")
         _box(c, "stored", "case_assessments", icon="postgres",
              subtitle="overlap, gaps, rule points;<BR/>no verdict to grant")
         _box(c, "message", "message text",
@@ -714,6 +730,7 @@ def credit_transfer() -> graphviz.Digraph:
          subtitle="page citations into the SU plan<BR/>and the uploaded file; PDF export",
          shape="stadium")
 
+    g.edge("webfetch", "attach", label="link: bytes + text")
     g.edge("attach", "candidates")
     g.edge("note", "candidates", label="codes")
     g.edge("note", "rules")

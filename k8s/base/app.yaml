@@ -72,6 +72,10 @@ spec:
               value: "http://minerva-embedder.minerva.svc.cluster.local:50051"
             - name: MINERVA_RERANKER_URL
               value: "http://minerva-reranker.minerva.svc.cluster.local:50052"
+            # The isolated fetcher of linked syllabuses; the api never
+            # fetches a user's URL itself.
+            - name: MINERVA_WEBFETCH_URL
+              value: "http://minerva-webfetch.minerva.svc.cluster.local:50053"
             # Worker + schedulers run in their own pods; api doesn't
             # spawn them. Setting this `false` is the Phase 3 cutover
             # step from the design doc.

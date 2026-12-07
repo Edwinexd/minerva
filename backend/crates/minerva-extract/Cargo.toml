@@ -1,0 +1,18 @@
+[package]
+name = "minerva-extract"
+version = "0.1.0"
+edition = "2021"
+
+# Text out of PDFs and web pages, with no database, network or model
+# dependency, so the isolated `minerva-webfetch` service can parse what it
+# fetches without linking the ingest pipeline. `minerva-pipeline`
+# re-exports both modules under their old paths.
+
+[dependencies]
+tracing.workspace = true
+pdf-extract = "0.12"
+scraper = "0.27"
+# Iterating `scraper`'s tree without recursion (same version scraper uses).
+ego-tree = "0.11"
+# Decoding web pages served in a legacy charset.
+encoding_rs = "0.8"

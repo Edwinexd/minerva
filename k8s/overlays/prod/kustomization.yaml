@@ -25,3 +25,5 @@ images:
     newTag: master
   - name: ghcr.io/edwinexd/minerva-fetcher
     newTag: master
+  - name: ghcr.io/edwinexd/minerva-webfetch
+    newTag: master

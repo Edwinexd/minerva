@@ -1,0 +1,33 @@
+[package]
+name = "minerva-webfetch"
+version = "0.1.0"
+edition = "2021"
+
+# Isolated gRPC service that fetches documents users link to (external
+# course syllabuses) and reads their text, so neither the fetch nor the
+# parsing of untrusted content happens in the api. No database, no
+# secrets; its pod's NetworkPolicy allows DNS and public ports 80/443
+# only. See docs/ARCHITECTURE.md.
+
+[[bin]]
+name = "minerva-webfetch"
+path = "src/main.rs"
+
+[dependencies]
+minerva-extract = { path = "../minerva-extract" }
+minerva-rpc = { path = "../minerva-rpc" }
+minerva-metrics = { path = "../minerva-metrics" }
+
+reqwest.workspace = true
+tokio.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+metrics.workspace = true
+urlencoding.workspace = true
+tempfile.workspace = true
+anyhow = "1"
+dotenvy.workspace = true
+
+[dev-dependencies]
+tokio-stream = { version = "0.1", features = ["net"] }

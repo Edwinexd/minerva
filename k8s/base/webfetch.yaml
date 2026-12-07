@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minerva-webfetch
+  namespace: minerva
+spec:
+  # Fetches and reads documents users link to (external course
+  # syllabuses), so neither the fetch nor parsing untrusted content
+  # happens in the api. Isolated on purpose: no database, no secrets, no
+  # service account token, a read-only root and egress limited by
+  # webfetch-netpol.yaml to DNS and public ports 80/443.
+  replicas: 1
+  # The api calls it while serving, and two of these fit anywhere
+  # (tens of MiB idle), so roll like the api does.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: minerva-webfetch
+  template:
+    metadata:
+      annotations:
+        # Prometheus pod-SD scrape config (see k8s/base/observability/).
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+        prometheus.io/path: "/metrics"
+      labels:
+        app: minerva-webfetch
+    spec:
+      automountServiceAccountToken: false
+      # No `*_SERVICE_HOST` variables naming the cluster's other services.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: minerva-webfetch
+          image: ghcr.io/edwinexd/minerva-webfetch:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 50053
+              name: grpc
+            - containerPort: 9464
+              name: metrics
+          env:
+            - name: MINERVA_WEBFETCH_HOST
+              value: "0.0.0.0"
+            - name: MINERVA_WEBFETCH_PORT
+              value: "50053"
+            # Minerva's own host has a public address, but answers on
+            # ports the firewall hides from outside (k3s API, kubelet,
+            # the NodePorts behind Apache). Refused in code as well as by
+            # the port limit in the NetworkPolicy.
+            - name: MINERVA_WEBFETCH_REFUSE_HOSTS
+              value: "minerva.dsv.su.se"
+            # Above the 50 MB upload default; the api asks for its own
+            # (admin-set) limit and this caps it.
+            - name: MINERVA_WEBFETCH_MAX_BYTES
+              value: "67108864"
+            - name: MINERVA_WEBFETCH_CONCURRENCY
+              value: "4"
+            - name: RUST_LOG
+              value: "info"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # PDFs are written here for pdftotext; nothing else is
+            # writable.
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            # A body (at most 64 MiB) is held with its decoded text and
+            # pdftotext's output, four at a time at most. Burstable: the
+            # node's requests are near allocatable, and this idles at a
+            # few tens of MiB.
+            requests:
+              memory: "64Mi"
+              cpu: "20m"
+            limits:
+              memory: "512Mi"
+              cpu: "1000m"
+          readinessProbe:
+            tcpSocket:
+              port: 50053
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 50053
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      # In-flight fetches end within their 60 s deadline.
+      terminationGracePeriodSeconds: 70
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

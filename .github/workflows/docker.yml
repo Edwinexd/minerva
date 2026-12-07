@@ -11,7 +11,8 @@ env:
   # IMAGE_BASE is the GHCR repo prefix. The api binary keeps the bare
   # `${{ github.repository }}` name (ghcr.io/edwinexd/minerva) for
   # backward compat; the service binaries get suffix repos
-  # (ghcr.io/edwinexd/minerva-embedder, -reranker, -worker, -scheduler).
+  # (ghcr.io/edwinexd/minerva-embedder, -reranker, -worker, -scheduler,
+  # -fetcher, -webfetch).
   # See the matrix below.
   IMAGE_BASE: ${{ github.repository }}
 
@@ -53,6 +54,11 @@ jobs:
             image_suffix: "-fetcher"
             runtime_stage: runtime-svc
             extra_packages: ffmpeg tesseract-ocr
+          # Isolated fetcher of linked syllabuses. pdftotext comes with
+          # runtime-svc's poppler-utils.
+          - target: minerva-webfetch
+            image_suffix: "-webfetch"
+            runtime_stage: runtime-svc
     steps:
       - uses: actions/checkout@v7
 

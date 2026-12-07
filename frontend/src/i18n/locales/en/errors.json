@@ -138,6 +138,14 @@
   "attachment": {
     "too_many": "A case can hold at most {{max}} files.",
     "unsupported_type": "Files of type .{{ext}} are not supported. Use PDF, text or HTML.",
-    "no_text": "No text could be read from this file. If it is a scan, export it as a text PDF first."
+    "no_text": "No text could be read from this file. If it is a scan, export it as a text PDF first.",
+    "url_invalid": "That is not a web address. Paste a link starting with https://.",
+    "url_blocked": "Links can only point to a public website (an ordinary http or https address), not to Minerva or an internal address.",
+    "url_unreachable": "The page could not be fetched. Check the link, or download the syllabus and attach the file.",
+    "url_status": "The site answered with an error ({{status}}). Check the link, or download the syllabus and attach the file.",
+    "url_unsupported": "The link is neither a PDF nor a web page. Download the syllabus and attach the file.",
+    "url_too_large": "The file behind the link is larger than {{max_mb}} MB.",
+    "too_deep": "The page is nested too deeply to be read. Download the syllabus and attach the file.",
+    "url_unavailable": "Fetching links is unavailable right now. Download the syllabus and attach the file."
   }
 }

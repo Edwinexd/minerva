@@ -1179,6 +1179,8 @@ export interface ConversationAttachment {
   size_bytes: number
   /** Length of the extracted text; near zero means a scan with no text. */
   text_chars: number
+  /** The link the file was fetched from, when it was not uploaded. */
+  source_url: string | null
   created_at: string
 }
 
@@ -1225,6 +1227,8 @@ export interface ExternalCourse {
   attachment_id: string | null
   /** The uploaded file; append `#page=N` to open a page. */
   url: string | null
+  /** The link the syllabus was fetched from (version 3 on). */
+  source_url?: string | null
   code: string
   name: string
   institution: string
@@ -1256,6 +1260,13 @@ export interface AssessmentCandidate {
   /** What overlaps and what is missing. */
   verdict_reason: string
   overlap_note: string
+  /**
+   * How much of the DSV course the external one covers, in percent: the
+   * model's estimate, held to the verdict by the server (version 3 on).
+   */
+  overlap_percent?: { low: number; high: number } | null
+  /** The middle of that range in credits of the DSV course; overlap, not credit to grant. */
+  overlap_credits?: number | null
   outcomes: AssessmentOutcome[]
   notes: { label: string; value: string }[]
 }
@@ -1266,6 +1277,8 @@ export interface AssessmentOutcome {
   external_outcome: string | null
   external_page: number | null
   coverage: Coverage
+  /** For a partly covered outcome, roughly how much of it is covered (version 3 on). */
+  percent?: number | null
 }
 
 /** `GET /workspaces/{id}/credit-transfer`. */

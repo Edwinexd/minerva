@@ -61,6 +61,19 @@ services:
     volumes:
       - ms-hf-rerank:/data/hf-cache
 
+  # Fetches and reads linked syllabuses for the api. No database, no
+  # secrets; in prod a NetworkPolicy also limits its egress.
+  webfetch:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+      target: runtime-svc
+      args:
+        TARGET_BIN: minerva-webfetch
+    environment:
+      - MINERVA_WEBFETCH_HOST=0.0.0.0
+      - MINERVA_WEBFETCH_PORT=50053
+
   api:
     build:
       context: .
@@ -83,6 +96,7 @@ services:
       # because the worker pod owns the doc-claim loop.
       - MINERVA_EMBEDDER_URL=http://embedder:50051
       - MINERVA_RERANKER_URL=http://reranker:50052
+      - MINERVA_WEBFETCH_URL=http://webfetch:50053
       - MINERVA_RUN_WORKER=false
     ports:
       - "3000:3000"

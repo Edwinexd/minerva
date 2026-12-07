@@ -71,7 +71,8 @@ jobs:
       - name: Set image tag in kustomization
         # Rewrites every `newTag:` line in the prod overlay so all the
         # service images (minerva, minerva-embedder, minerva-reranker,
-        # minerva-worker, minerva-scheduler, minerva-fetcher) roll forward
+        # minerva-worker, minerva-scheduler, minerva-fetcher,
+        # minerva-webfetch) roll forward
         # together to the same tag. Pre-split this only had one tag to
         # set; now the `sed` matches all of them.
         run: |
@@ -166,6 +167,11 @@ jobs:
           kubectl rollout restart deployment/minerva-fetcher -n minerva
           kubectl rollout status deployment/minerva-fetcher -n minerva --timeout=300s
 
+          # The isolated link fetcher, before the api that calls it. It
+          # has no database or secrets, so it waits on nothing above.
+          kubectl rollout restart deployment/minerva-webfetch -n minerva
+          kubectl rollout status deployment/minerva-webfetch -n minerva --timeout=180s
+
           # Api last so user traffic never hits an under-warm
           # retrieval path. The chat path goes
           #   api -> embedder.embed_query (gRPC)
@@ -183,6 +189,35 @@ jobs:
           # SSE streams (up to terminationGracePeriodSeconds: 120).
           kubectl rollout restart deployment/minerva-app -n minerva
           kubectl rollout status deployment/minerva-app -n minerva --timeout=600s
+
+      - name: Check webfetch isolation
+        # minerva-webfetch fetches URLs users type; its NetworkPolicy is
+        # what keeps a link from reaching the cluster. Prove on every
+        # deploy that it is enforced: the api reaches the service, the
+        # service reaches the public web, and it cannot open the k8s API
+        # or the node's kubelet. Bash's /dev/tcp is in both images.
+        run: |
+          set -uo pipefail
+          if [[ "$(kubectl auth can-i create pods/exec -n minerva)" != "yes" ]]; then
+            echo "::warning::cannot exec into pods; webfetch isolation not checked"
+            exit 0
+          fi
+          probe() { # deployment host port
+            kubectl exec -n minerva "deploy/$1" -- timeout 5 bash -c "echo > /dev/tcp/$2/$3" >/dev/null 2>&1
+          }
+          API_IP=$(kubectl get svc kubernetes -n default -o jsonpath='{.spec.clusterIP}')
+          NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+          failed=0
+          probe minerva-app minerva-webfetch 50053 \
+            || { echo "::error::the api cannot reach minerva-webfetch:50053"; failed=1; }
+          probe minerva-webfetch www.su.se 443 \
+            || { echo "::error::minerva-webfetch cannot reach the public web on 443"; failed=1; }
+          probe minerva-webfetch "$API_IP" 443 \
+            && { echo "::error::minerva-webfetch reaches the k8s API ($API_IP:443): NetworkPolicy not enforced"; failed=1; }
+          probe minerva-webfetch "$NODE_IP" 10250 \
+            && { echo "::error::minerva-webfetch reaches the kubelet ($NODE_IP:10250): NetworkPolicy not enforced"; failed=1; }
+          [[ $failed -eq 0 ]] && echo "webfetch isolation holds"
+          exit $failed
 
       - name: Deploy Apache config + Lua
         # Apache vhost / Lua hook on the prod host, deployed via the same

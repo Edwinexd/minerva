@@ -223,10 +223,10 @@ Two consequences worth knowing:
 
 **Namespace:** `minerva`
 
-**Deployments** (the backend is split into six single-replica services;
+**Deployments** (the backend is split into seven single-replica services;
 see "Memory Budgeting" for why each is isolated):
 - `minerva-app`: HTTP/auth/CRUD API (port 3000, NodePort 30090), health:
-  `/api/health`. Holds gRPC clients to the embedder/reranker.
+  `/api/health`. Holds gRPC clients to the embedder/reranker/webfetch.
 - `minerva-embedder`: owns the FastEmbed LRU model cache (gRPC 50051,
   metrics 9464). OOM-prone; the embedder model-cache metrics originate here.
 - `minerva-reranker`: owns the cross-encoder cache (gRPC 50052, metrics
@@ -236,12 +236,15 @@ see "Memory Budgeting" for why each is isolated):
 - `minerva-fetcher`: probes Play lectures for the slide source and
   downloads them into the visual extraction staging window. Database and
   staging volume only; the only image with ffmpeg and tesseract.
+- `minerva-webfetch`: fetches and reads documents users link to (gRPC
+  50053, metrics 9464). Isolated for security, not memory: see "Link
+  fetching (minerva-webfetch)".
 - `postgres`: PostgreSQL (port 5432, ClusterIP)
 - `qdrant`: Vector DB (ports 6333/6334, ClusterIP)
 
 For each workload the container name, metrics `service=` label, `app` pod
 label, and Deployment name are all the same string
-(`minerva-{app,embedder,reranker,worker,scheduler,fetcher}`), so one dashboard
+(`minerva-{app,embedder,reranker,worker,scheduler,fetcher,webfetch}`), so one dashboard
 variable keys cAdvisor, kube-state-metrics, and app metrics alike.
 
 **Layout:** Kustomize base + prod overlay (`k8s/base/`, `k8s/overlays/prod/`)
@@ -346,14 +349,14 @@ process-wide Prometheus recorder and an HTTP listener on
 dev). The `service="..."` global label distinguishes the pods and is
 kept byte-identical to each pod's container name, `app` pod label, and
 Deployment name (`minerva-app`, `minerva-embedder`, `minerva-reranker`,
-`minerva-worker`, `minerva-scheduler`, `minerva-fetcher`), so one dashboard variable can cross
+`minerva-worker`, `minerva-scheduler`, `minerva-fetcher`, `minerva-webfetch`), so one dashboard variable can cross
 cAdvisor, kube-state-metrics, and app metrics. Code
 emits via the lightweight `metrics` facade (`counter!`/`gauge!`/
 `histogram!`), which is a no-op until a binary installs the recorder, so
 library crates depend only on the facade.
 
 - `memprobe` moved from `minerva-app-core` into `minerva-metrics`
-  (`spawn_memprobe`). All six binaries now run it, including the
+  (`spawn_memprobe`). All seven binaries now run it, including the
   embedder/reranker pods, which had none before; those are the OOM-prone
   pods, so their `process_vm_rss_bytes` gauges are the highest-value
   series. The `memprobe: uptime=...` log line is byte-identical to before,
@@ -586,6 +589,16 @@ teacher checks read the same view.
   full and never into the shared index. The owner can open the file again
   (`.../attachments/{id}/file`, text served as `text/plain` with a sandbox
   CSP, never as HTML).
+- A syllabus can also be attached by link (`.../attachments/url`). The
+  api hands the URL to `minerva-webfetch` (see "Link fetching
+  (minerva-webfetch)") and stores what comes back: a PDF as one, a web
+  page as its decoded HTML, read by `minerva_extract::html::page_text`
+  (the page's `main`, no menus or scripts, one line per block and table
+  cells apart, so outcome lists and module tables stay readable) and
+  named after its title. The link is kept in `source_url` and shown on the
+  file chip and the comparison card. Without `MINERVA_WEBFETCH_URL` the
+  endpoint answers `attachment.url_unavailable`; the api never fetches a
+  user's URL itself.
 - One pipeline. A credit transfer turn runs the workspace's configured
   strategy like any other chat (`strategy::run_strategy`); what differs is
   its input and its reply format, both read off
@@ -650,7 +663,20 @@ teacher checks read the same view.
 - The comparison describes overlap (full, partial, none) and what is
   missing, never a decision: no recommended verdict, credit amount or
   modules to grant, and no advisory banner, since the staff using it
-  decide. The stored field is still called `verdict`. The message text is
+  decide.
+- It does estimate how much overlaps, because DSV's director of studies
+  asked for it (Dec 2026) and said a model estimate is enough, no formula.
+  Each candidate carries the model's range of how much of the DSV course
+  the external course covers (`overlap_percent`; the prompt asks for at
+  most 20 points, `overlap_range` drops one wider than 30 or all zero),
+  held to its verdict's band (full 75-100, partial 5-95, none 0-25), and the middle of that range in DSV credits to the
+  half credit (`overlap_credits`, from the archive's credits, never the
+  model's). A partly covered outcome carries a rough percentage too.
+  Both are labelled as estimates of overlap, not credit to grant
+  ("Ungefär 40-60 % av X täcks av Y, uppskattningsvis cirka 3.5 av 7.5
+  hp"). Assessment version 3; older ones have neither and render as
+  before. The eval scores the range against the share of outcomes a case
+  kept. The stored field is still called `verdict`. The message text is
   a plain rendering (`render_markdown`; what follow-ups and exports
   read); the structure is in `case_assessments` and drawn as cards by
   `components/credit-transfer/assessment-view.tsx`, with page citations
@@ -719,6 +745,54 @@ run twice, 144 turns, local archive of 132 plans):
   extra outcomes in the external file sometimes lowered a full overlap to
   partial; and luna quoted DSV outcomes absent from the plan it was given
   (ML761N), which nothing in `validate` catches yet.
+
+## Link fetching (minerva-webfetch)
+
+Staff attach an external syllabus by pasting its link, and fetching a URL
+a user typed from inside the cluster is an SSRF risk: the api pod holds
+the database URL, every secret and gRPC reach to every service. So the
+api never fetches or parses one. It calls `minerva-webfetch` (gRPC
+`WebFetch.Fetch`, `proto/webfetch.proto`), which fetches the link, reads
+it and returns the bytes to store, their text and a file name, or a
+reason (`Reason`) the api maps to an `attachment.url_*` error.
+
+Two layers, each enough on its own for the cluster:
+
+- **In the service** (`minerva-webfetch/src/fetch.rs`): http(s) on ports
+  80/443 only; each hop's host resolved by the service, every address
+  global unicast (no private, shared, loopback, link-local, reserved,
+  NAT64 or IPv4-compatible ranges), and the connection pinned to the
+  addresses checked, so DNS rebinding cannot swap one in. Redirects are
+  followed by hand (5 at most), each hop checked again. Minerva's own
+  host is refused too (`MINERVA_WEBFETCH_REFUSE_HOSTS`): its address is
+  public but answers on ports the firewall hides from outside (k3s API on
+  6443, kubelet, node-exporter, NodePort 30090 past Apache and
+  Shibboleth). No proxy, no credentials or cookies sent.
+- **Around it** (`k8s/base/webfetch.yaml`, `webfetch-netpol.yaml`): no
+  database URL, no secrets, no service account token, no service-link
+  env, non-root, read-only root with only an `emptyDir` `/tmp`, all
+  capabilities dropped. The NetworkPolicy, the namespace's only one,
+  allows egress to CoreDNS and to TCP 80/443 outside every private and
+  reserved IPv4 range (the pod and service CIDRs included), and ingress
+  from `minerva-app` (gRPC) and Prometheus (metrics) only. k3s enforces
+  it with its embedded kube-router controller.
+
+Parsing hostile content is contained there too. A body is capped
+(`MINERVA_WEBFETCH_MAX_BYTES`, 64 MiB, and the api's upload limit), four
+requests run at once (`MINERVA_WEBFETCH_CONCURRENCY`) under a 60 s
+deadline, PDFs go through pdftotext from a temp file, and HTML through
+`minerva_extract::html`: decoded by its declared charset (else UTF-8,
+else windows-1252), refused past 1024 levels of nesting before the
+parser sees it (html5ever's scope checks are quadratic in depth: 40k
+levels took 2 s, 200k minutes) and walked without recursion.
+`minerva-extract` holds the PDF and HTML readers with no database or
+network dependency so this binary links neither; `minerva-pipeline`
+re-exports them. Metrics: `webfetch_requests_total{outcome}` and
+`webfetch_request_duration_seconds`, outcome being `ok` or the reason.
+
+Local dev: `docker-compose.yml` runs it on host port 50053 and points
+the backend at it; natively, `cargo run --bin minerva-webfetch` and set
+`MINERVA_WEBFETCH_URL=http://127.0.0.1:50053`.
 
 ## MCP Server
 
@@ -1228,9 +1302,9 @@ Applied in: course members list, conversation lists, conversation detail
 The backend used to be one process holding HTTP/auth/routing, the
 ingestion worker, the FastEmbed model cache, the cross-encoder reranker,
 the classifier glue, and chat strategy in a single cgroup / allocator /
-tokio runtime. That split has shipped: there are now six services
+tokio runtime. That split has shipped: there are now seven services
 (`minerva-app`, `minerva-embedder`, `minerva-reranker`, `minerva-worker`,
-`minerva-scheduler`, `minerva-fetcher`), each its own pod, image, and
+`minerva-scheduler`, `minerva-fetcher`, `minerva-webfetch`), each its own pod, image, and
 cgroup, wired by gRPC
 (the app/worker hold `Remote{Embedder,Reranker}Client`; the model caches
 live only in the embedder/reranker pods). The defenses below are what keep
@@ -1371,6 +1445,9 @@ cgroup. That is now split:
   visual extraction tick), also a client of the model services.
 - `minerva-fetcher`: Play source probe and download into the visual
   staging window; no model services, so it never competes with them.
+- `minerva-webfetch`: fetches linked documents; split out to contain
+  untrusted URLs and content, not memory (see "Link fetching
+  (minerva-webfetch)").
 
 The warmup-before-measure and sync-eviction machinery in
 `fastembed_embedder.rs` is still correct (the embedder service still needs

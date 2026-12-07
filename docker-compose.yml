@@ -21,11 +21,28 @@ services:
       - MINERVA_DEV_MODE=true
       - MINERVA_BASE_URL=http://localhost:3000
       - MINERVA_DEV_PROXY=http://localhost:5173
+      # Attaching a syllabus by link goes through the isolated fetcher.
+      - MINERVA_WEBFETCH_URL=http://localhost:50053
     depends_on:
       postgres:
         condition: service_healthy
       qdrant:
         condition: service_started
+
+  # Fetches and reads linked syllabuses for the backend (see
+  # k8s/base/webfetch.yaml). Holds nothing worth stealing.
+  webfetch:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+      target: runtime-svc
+      args:
+        TARGET_BIN: minerva-webfetch
+    network_mode: host
+    environment:
+      - MINERVA_WEBFETCH_HOST=127.0.0.1
+      - MINERVA_WEBFETCH_PORT=50053
+      - MINERVA_METRICS_PORT=0
 
   frontend:
     build:

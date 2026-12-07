@@ -6,6 +6,9 @@
 //!
 //! - [`embedder::RemoteEmbedderClient`]: tonic gRPC client. Wired up
 //!   when `MINERVA_EMBEDDER_URL` is set on the api/worker/scheduler.
+//! - [`webfetch::WebFetchClient`]: client of the isolated
+//!   `minerva-webfetch` service, which fetches and reads linked
+//!   documents. Wired up when `MINERVA_WEBFETCH_URL` is set on the api.
 //! - [`proto::embedder`]: generated client + server types from
 //!   `proto/embedder.proto`. The minerva-embedder binary imports the
 //!   server half; this crate's `RemoteEmbedderClient` uses the client
@@ -17,9 +20,11 @@
 
 pub mod embedder;
 pub mod reranker;
+pub mod webfetch;
 
 pub use embedder::RemoteEmbedderClient;
 pub use reranker::RemoteRerankerClient;
+pub use webfetch::WebFetchClient;
 
 // Re-export the trait + result types for convenience so consumers can
 // `use minerva_rpc::EmbedderClient` instead of reaching into core.
@@ -45,5 +50,9 @@ pub mod proto {
     pub mod reranker {
         // Mirrors `package minerva.reranker.v1;` in reranker.proto.
         tonic::include_proto!("minerva.reranker.v1");
+    }
+    pub mod webfetch {
+        // Mirrors `package minerva.webfetch.v1;` in webfetch.proto.
+        tonic::include_proto!("minerva.webfetch.v1");
     }
 }

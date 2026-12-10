@@ -153,6 +153,10 @@ function CandidateCard({
   const bodyId = useId()
   const covered = c.outcomes.filter((o) => o.coverage === "covered").length
   const partly = c.outcomes.filter((o) => o.coverage === "partly").length
+  // Absent from assessments made before the content table (version 4).
+  const content = c.content ?? []
+  const contentCovered = content.filter((x) => x.coverage === "covered").length
+  const contentPartly = content.filter((x) => x.coverage === "partly").length
   const externalLabel = c.external_file.replace(/\.[^.]+$/, "")
   const verdictText =
     c.verdict === "full"
@@ -258,6 +262,20 @@ function CandidateCard({
               </span>
             )}
           </Fact>
+          {content.length > 0 && (
+            <Fact label={t("creditTransfer.assessment.contentCovered")}>
+              {t("creditTransfer.assessment.coveredOf", {
+                covered: contentCovered,
+                total: content.length,
+              })}
+              {contentPartly > 0 && (
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  {t("creditTransfer.assessment.partlyCount", { count: contentPartly })}
+                </span>
+              )}
+            </Fact>
+          )}
           {c.notes.map((n) => (
             <Fact key={n.label} label={n.label}>
               {n.value}
@@ -266,57 +284,43 @@ function CandidateCard({
         </dl>
 
         {c.outcomes.length > 0 && (
-          // A wide table scrolls sideways on a narrow screen, so the
-          // region takes focus for keyboard users (see chat-surface.tsx).
-          <section
-            className="overflow-x-auto"
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
-            aria-label={t("creditTransfer.assessment.outcomeTable", { code: c.code })}
-          >
-            <table className="w-full border-collapse text-[13px]">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th scope="col" className="w-[40%] py-2 pr-3 font-medium">
-                    {t("creditTransfer.assessment.dsvOutcome", { code: c.code })}
-                  </th>
-                  <th scope="col" className="w-[40%] py-2 pr-3 font-medium">
-                    {t("creditTransfer.assessment.externalOutcome", { course: externalLabel })}
-                  </th>
-                  <th scope="col" className="py-2 font-medium">
-                    {t("creditTransfer.assessment.coverage")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.outcomes.map((o, i) => (
-                  <tr key={i} className="border-b align-top last:border-b-0">
-                    <td className="py-2 pr-3">
-                      {o.dsv_outcome}
-                      <Cite href={c.plan_url} label={c.code} page={o.dsv_page} />
-                    </td>
-                    <td className="py-2 pr-3">
-                      {o.external_outcome ?? (
-                        <span className="text-muted-foreground">
-                          {t("creditTransfer.assessment.noCorresponding")}
-                        </span>
-                      )}
-                      {o.external_outcome && (
-                        <Cite href={c.external_url} label={externalLabel} page={o.external_page} />
-                      )}
-                    </td>
-                    <td className="py-2">
-                      <StatusBadge tone={COVERAGE_TONE[o.coverage]}>
-                        {o.coverage === "partly" && o.percent != null
-                          ? t("creditTransfer.coverage.partlyPercent", { percent: o.percent })
-                          : t(`creditTransfer.coverage.${o.coverage}`)}
-                      </StatusBadge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <CoverageTable
+            candidate={c}
+            rows={c.outcomes.map((o) => ({
+              dsv: o.dsv_outcome,
+              dsvPage: o.dsv_page,
+              external: o.external_outcome,
+              externalPage: o.external_page,
+              coverage: o.coverage,
+              percent: o.percent,
+            }))}
+            tableLabel={t("creditTransfer.assessment.outcomeTable", { code: c.code })}
+            dsvHeading={t("creditTransfer.assessment.dsvOutcome", { code: c.code })}
+            externalHeading={t("creditTransfer.assessment.externalOutcome", {
+              course: externalLabel,
+            })}
+            emptyLabel={t("creditTransfer.assessment.noCorresponding")}
+          />
+        )}
+
+        {content.length > 0 && (
+          <CoverageTable
+            candidate={c}
+            rows={content.map((x) => ({
+              dsv: x.dsv_topic,
+              dsvPage: x.dsv_page,
+              external: x.external_topic,
+              externalPage: x.external_page,
+              coverage: x.coverage,
+              percent: x.percent,
+            }))}
+            tableLabel={t("creditTransfer.assessment.contentTable", { code: c.code })}
+            dsvHeading={t("creditTransfer.assessment.dsvContent", { code: c.code })}
+            externalHeading={t("creditTransfer.assessment.externalContent", {
+              course: externalLabel,
+            })}
+            emptyLabel={t("creditTransfer.assessment.noCorrespondingContent")}
+          />
         )}
 
         {/* What overlaps and what is missing. Deliberately no recommended
@@ -328,6 +332,90 @@ function CandidateCard({
           </div>
         )}
       </div>
+    </section>
+  )
+}
+
+/** One row of either comparison table. */
+interface CoverageRow {
+  dsv: string
+  dsvPage: number | null
+  external: string | null
+  externalPage: number | null
+  coverage: Coverage
+  percent?: number | null
+}
+
+/**
+ * One of a candidate's two comparison tables: the DSV side, the closest
+ * thing in the external course, and how far it is covered. The learning
+ * outcomes and the course content are compared the same way and differ
+ * only in their headings.
+ */
+function CoverageTable({
+  candidate: c,
+  rows,
+  tableLabel,
+  dsvHeading,
+  externalHeading,
+  emptyLabel,
+}: {
+  candidate: AssessmentCandidate
+  rows: CoverageRow[]
+  tableLabel: string
+  dsvHeading: string
+  externalHeading: string
+  emptyLabel: string
+}) {
+  const { t } = useTranslation("student")
+  const externalLabel = c.external_file.replace(/\.[^.]+$/, "")
+  return (
+    // A wide table scrolls sideways on a narrow screen, so the
+    // region takes focus for keyboard users (see chat-surface.tsx).
+    <section
+      className="overflow-x-auto"
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      aria-label={tableLabel}
+    >
+      <table className="w-full border-collapse text-[13px]">
+        <thead>
+          <tr className="border-b text-left text-muted-foreground">
+            <th scope="col" className="w-[40%] py-2 pr-3 font-medium">
+              {dsvHeading}
+            </th>
+            <th scope="col" className="w-[40%] py-2 pr-3 font-medium">
+              {externalHeading}
+            </th>
+            <th scope="col" className="py-2 font-medium">
+              {t("creditTransfer.assessment.coverage")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i} className="border-b align-top last:border-b-0">
+              <td className="py-2 pr-3">
+                {row.dsv}
+                <Cite href={c.plan_url} label={c.code} page={row.dsvPage} />
+              </td>
+              <td className="py-2 pr-3">
+                {row.external ?? <span className="text-muted-foreground">{emptyLabel}</span>}
+                {row.external && (
+                  <Cite href={c.external_url} label={externalLabel} page={row.externalPage} />
+                )}
+              </td>
+              <td className="py-2">
+                <StatusBadge tone={COVERAGE_TONE[row.coverage]}>
+                  {row.coverage === "partly" && row.percent != null
+                    ? t("creditTransfer.coverage.partlyPercent", { percent: row.percent })
+                    : t(`creditTransfer.coverage.${row.coverage}`)}
+                </StatusBadge>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   )
 }

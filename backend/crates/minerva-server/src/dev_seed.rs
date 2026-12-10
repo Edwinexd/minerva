@@ -1022,10 +1022,17 @@ fn seed_assessment() -> serde_json::Value {
             "percent": (coverage == "partly").then_some(30),
         })
     };
+    let topic = |dsv: &str, page: u32, ext: Option<&str>, coverage: &str| {
+        serde_json::json!({
+            "dsv_topic": dsv, "dsv_page": page, "external_topic": ext,
+            "external_page": ext.map(|_| 1), "coverage": coverage,
+            "percent": (coverage == "partly").then_some(40),
+        })
+    };
     let rule = "https://medarbetare.su.se/download/18.6e819c2d18d872f98df3cae0/1708691795277/\
         Regler_och_handlaggningsordning_for_tillgodoraknande_2023.pdf";
     serde_json::json!({
-        "version": 3,
+        "version": 4,
         "language": "en",
         "summary": "DD1337 covers most of IB130N's programming and computer systems outcomes at the same level, but not its networking outcomes. Under SU's rules the remaining question is whether the missing networking part is a substantial difference.",
         "external_courses": [{
@@ -1056,6 +1063,13 @@ fn seed_assessment() -> serde_json::Value {
                     outcome("Describe operating systems", 2, Some("Use the command line of an operating system"), "partly"),
                     outcome("Describe computer networks and the Internet", 2, None, "gap"),
                 ],
+                "content": [
+                    topic("Data representation: numbers, text and images", 1, Some("Binary numbers, two's complement and character encodings"), "covered"),
+                    topic("Programming in Python: control flow, functions, data structures", 1, Some("Programming in Java: control flow, methods, arrays and collections"), "covered"),
+                    topic("Sorting and searching algorithms", 1, Some("Sorting, searching and complexity of simple algorithms"), "covered"),
+                    topic("Operating systems: processes, files and the shell", 2, Some("Working at the command line"), "partly"),
+                    topic("Computer networks and the Internet", 2, None, "gap"),
+                ],
                 "notes": [{ "label": "Language", "value": "Python vs Java" }],
             },
             {
@@ -1074,6 +1088,11 @@ fn seed_assessment() -> serde_json::Value {
                 "outcomes": [
                     outcome("Write programs with a graphical user interface", 1, None, "gap"),
                     outcome("Use collection classes from the standard library", 1, Some("Use lists and dictionaries"), "partly"),
+                ],
+                "content": [
+                    topic("Graphical user interfaces with JavaFX", 1, None, "gap"),
+                    topic("The collection framework: lists, maps and sets", 1, Some("Lists and dictionaries"), "partly"),
+                    topic("Unit testing and debugging", 2, None, "gap"),
                 ],
                 "notes": [],
             },

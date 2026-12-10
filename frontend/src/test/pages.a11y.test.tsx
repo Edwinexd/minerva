@@ -528,6 +528,11 @@ const caseAssessment: CaseAssessment = {
         { dsv_outcome: "Explain algorithms", dsv_page: 1, external_outcome: "Analyse algorithms", external_page: 2, coverage: "partly" },
         { dsv_outcome: "Describe computer networks", dsv_page: 2, external_outcome: null, external_page: null, coverage: "gap" },
       ],
+      content: [
+        { dsv_topic: "Programming in Python", dsv_page: 1, external_topic: "Programming in Java", external_page: 1, coverage: "covered" },
+        { dsv_topic: "The shell and the file system", dsv_page: 2, external_topic: "Command line basics", external_page: 2, coverage: "partly", percent: 40 },
+        { dsv_topic: "Computer networks", dsv_page: 2, external_topic: null, external_page: null, coverage: "gap" },
+      ],
       notes: [{ label: "Language", value: "Python vs Java" }],
     },
     {

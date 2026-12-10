@@ -1268,6 +1268,11 @@ export interface AssessmentCandidate {
   /** The middle of that range in credits of the DSV course; overlap, not credit to grant. */
   overlap_credits?: number | null
   outcomes: AssessmentOutcome[]
+  /**
+   * What the two courses teach, read off their course content sections
+   * (version 4 on; earlier assessments have none).
+   */
+  content?: AssessmentTopic[]
   notes: { label: string; value: string }[]
 }
 
@@ -1278,6 +1283,18 @@ export interface AssessmentOutcome {
   external_page: number | null
   coverage: Coverage
   /** For a partly covered outcome, roughly how much of it is covered (version 3 on). */
+  percent?: number | null
+}
+
+/** One row of the content table: a topic of the DSV plan against the
+    closest topic of the external course. */
+export interface AssessmentTopic {
+  dsv_topic: string
+  dsv_page: number | null
+  external_topic: string | null
+  external_page: number | null
+  coverage: Coverage
+  /** For a partly covered topic, roughly how much of it is covered. */
   percent?: number | null
 }
 

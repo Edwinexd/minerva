@@ -660,6 +660,17 @@ teacher checks read the same view.
     given excerpt dropped (document, URL and page come from the excerpt);
     DSV credits, level, name, version and modules come from the archive,
     and credits / level match is decided in code.
+- Each candidate carries two tables of the same shape, built and checked
+  the same way (`coverage_of`, one `CoverageTable` in the card, one
+  `render_table` in the message text): the DSV plan's intended learning
+  outcomes against the external course's (`outcomes`), and what the two
+  courses teach, read off their course content sections (`content`, the
+  plans' `Kursens innehåll` / `Course content`). DSV's director of
+  studies asked for the content table (Dec 2026) and wanted the outcome
+  table's shape, nothing more. The outcomes still decide the verdict and
+  the estimate; the content table is what the courses cover, row by row.
+  A plan stating no content leaves it empty, as do assessments made
+  before version 4.
 - The comparison describes overlap (full, partial, none) and what is
   missing, never a decision: no recommended verdict, credit amount or
   modules to grant, and no advisory banner, since the staff using it
@@ -674,8 +685,8 @@ teacher checks read the same view.
   model's). A partly covered outcome carries a rough percentage too.
   Both are labelled as estimates of overlap, not credit to grant
   ("Ungefär 40-60 % av X täcks av Y, uppskattningsvis cirka 3.5 av 7.5
-  hp"). Assessment version 3; older ones have neither and render as
-  before. The eval scores the range against the share of outcomes a case
+  hp"). Assessment version 4; older ones lack the estimates or the
+  content table and render as before. The eval scores the range against the share of outcomes a case
   kept. The stored field is still called `verdict`. The message text is
   a plain rendering (`render_markdown`; what follow-ups and exports
   read); the structure is in `case_assessments` and drawn as cards by
@@ -715,8 +726,9 @@ read the stored assessment and tool events) N times per case into JSONL,
 `score` prints per-variant metrics: whether the plan was in the opening
 search (the `plan_search` tool event) and in the plans after research,
 compared, ranked first; verdict and coverage labels against the
-expected; whether each quoted outcome is on the page it cites, in the
-plan and in the file; whether the workspace's model served the turn
+expected; whether each quoted outcome and content topic is on the page it
+cites, in the plan and in the file; whether the content rows come back
+covered (no variant touches the plan's content section, so they should); whether the workspace's model served the turn
 (not a fallback route); tokens and seconds; and, over repeats, how often
 the verdict and the compared plans agree. Past staff decisions are meant
 to join these as cases once DSV admin provides them.

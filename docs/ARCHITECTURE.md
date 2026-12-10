@@ -457,6 +457,11 @@ restart loop is skipped: it steers retrieval from logprobs of a streamed
 prose answer. The reply is one schema-bound call
 (`credit_transfer_reply`): `respond_with` is `answer` or `comparison`.
 
+A comparison lays out two tables per candidate plan, built and checked
+the same way: the DSV plan's intended learning outcomes against the
+external course's, and what the two courses teach, read off their course
+content sections. The outcomes decide the verdict and the estimate.
+
 `common::finalize` checks a comparison before keeping it: unknown plan
 codes are dropped, pages outside a document cleared, rule points citing
 no given excerpt dropped; DSV credits, level, name, version and modules
@@ -482,7 +487,9 @@ name and department, sent as the external syllabus whole, with outcomes
 removed, or with an unrelated plan's outcomes added. It drives the real HTTP
 API and reads back the stored comparison and tool events, so it measures
 retrieval (opening search versus the plans after research), selection,
-verdict, coverage labels and page citations. The Nov 2026 baseline and the
+verdict, coverage labels and page citations, in both tables (no variant
+touches the plan's content section, so its rows should come back
+covered). The Nov 2026 baseline and the
 known model errors are in `AGENTS.md`.
 
 ## Chat / RAG pipeline

@@ -23,7 +23,11 @@
 //!    text of each candidate plan, both page-marked, and the rule
 //!    excerpts, and ask for one JSON reply under a strict schema:
 //!    `respond_with` is `answer` (a written reply) or `comparison` (the
-//!    structured comparison).
+//!    structured comparison). A comparison lays out two tables per
+//!    candidate plan: the plan's intended learning outcomes against the
+//!    external course's, and what the two courses teach (their course
+//!    content sections). The outcomes decide the verdict; the content
+//!    table is there because staff ask the same question of it.
 //! 4. Check a comparison against what Minerva knows: candidates must be
 //!    plans it was given, pages must exist and every rule point must cite
 //!    an excerpt it was given. DSV credits, level, name, version and
@@ -120,8 +124,15 @@ reaches the same knowledge at a comparable level, `partly` when it overlaps but 
 shallower or only implied by the content, `gap` when it is absent. `overlap_percent`: for \
 `partly`, roughly how much of the DSV outcome the external one covers (5 to 95, e.g. 30); \
 100 for `covered`, 0 for `gap`.\n\
-- Pages: the texts carry `[Page N]` markers. Give the page each outcome is stated on, or 0 \
-when you cannot tell.\n\
+- `content`: the same table for what the two courses teach, read from the DSV plan's course \
+content section (`Kursens innehåll` / `Course content`): one row per topic it names, in the \
+plan's order, paired with the closest topic of the external course's content, or an empty \
+string when there is none, with the same `coverage` and `overlap_percent`. A content section \
+written as prose becomes one row per topic it names. Leave `content` empty when the DSV plan \
+states no content. Content is what is taught, an outcome is what the student must be able to \
+do afterwards; the verdict is decided on the outcomes.\n\
+- Pages: the texts carry `[Page N]` markers. Give the page each outcome and topic is stated \
+on, or 0 when you cannot tell.\n\
 - `verdict` is the degree of overlap, not a decision: `full` when every outcome is \
 covered at a comparable level, `partial` when a meaningful part is, `none` otherwise.\n\
 - `verdict_reason`: two to four sentences on what overlaps and what is missing, naming \
@@ -239,6 +250,7 @@ struct ModelCandidate {
     overlap_low: i64,
     overlap_high: i64,
     outcomes: Vec<ModelOutcome>,
+    content: Vec<ModelTopic>,
     notes: Vec<Note>,
 }
 
@@ -247,6 +259,16 @@ struct ModelOutcome {
     dsv_outcome: String,
     dsv_page: i64,
     external_outcome: String,
+    external_page: i64,
+    coverage: String,
+    overlap_percent: i64,
+}
+
+#[derive(Deserialize)]
+struct ModelTopic {
+    dsv_topic: String,
+    dsv_page: i64,
+    external_topic: String,
     external_page: i64,
     coverage: String,
     overlap_percent: i64,
@@ -328,6 +350,10 @@ pub struct Candidate {
     #[serde(default)]
     pub overlap_credits: Option<f64>,
     pub outcomes: Vec<Outcome>,
+    /// What the two courses teach, row by row, read off the plans' course
+    /// content sections (version 4 on; earlier assessments have none).
+    #[serde(default)]
+    pub content: Vec<Topic>,
     pub notes: Vec<Note>,
 }
 
@@ -346,6 +372,20 @@ pub struct Outcome {
     pub coverage: String,
     /// For a `partly` outcome, roughly how much of it the external outcome
     /// covers (version 3 on).
+    #[serde(default)]
+    pub percent: Option<u8>,
+}
+
+/// One row of the content table: a topic the DSV plan teaches against the
+/// closest topic of the external course.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct Topic {
+    pub dsv_topic: String,
+    pub dsv_page: Option<u32>,
+    pub external_topic: Option<String>,
+    pub external_page: Option<u32>,
+    pub coverage: String,
+    /// For a `partly` covered topic, roughly how much of it is covered.
     #[serde(default)]
     pub percent: Option<u8>,
 }
@@ -1171,6 +1211,14 @@ pub(crate) fn reply_schema() -> serde_json::Value {
                 "coverage": { "type": "string", "enum": ["covered", "partly", "gap"] },
                 "overlap_percent": integer(),
             }))),
+            "content": array(object(serde_json::json!({
+                "dsv_topic": string(),
+                "dsv_page": integer(),
+                "external_topic": string(),
+                "external_page": integer(),
+                "coverage": { "type": "string", "enum": ["covered", "partly", "gap"] },
+                "overlap_percent": integer(),
+            }))),
             "notes": array(object(serde_json::json!({
                 "label": string(),
                 "value": string(),
@@ -1320,19 +1368,32 @@ fn validate(
             .outcomes
             .into_iter()
             .filter(|o| !o.dsv_outcome.trim().is_empty())
-            .map(|o| Outcome {
-                dsv_outcome: o.dsv_outcome.trim().to_string(),
-                dsv_page: page(o.dsv_page, plan.page_count),
-                external_outcome: non_empty(o.external_outcome),
-                external_page: ext_doc.and_then(|d| page(o.external_page, d.page_count)),
-                percent: (o.coverage == "partly")
-                    .then(|| u8::try_from(o.overlap_percent).ok())
-                    .flatten()
-                    .filter(|p| (5..=95).contains(p)),
-                coverage: match o.coverage.as_str() {
-                    "covered" | "partly" => o.coverage,
-                    _ => "gap".to_string(),
-                },
+            .map(|o| {
+                let (coverage, percent) = coverage_of(&o.coverage, o.overlap_percent);
+                Outcome {
+                    dsv_outcome: o.dsv_outcome.trim().to_string(),
+                    dsv_page: page(o.dsv_page, plan.page_count),
+                    external_outcome: non_empty(o.external_outcome),
+                    external_page: ext_doc.and_then(|d| page(o.external_page, d.page_count)),
+                    coverage,
+                    percent,
+                }
+            })
+            .collect();
+        let content = c
+            .content
+            .into_iter()
+            .filter(|t| !t.dsv_topic.trim().is_empty())
+            .map(|t| {
+                let (coverage, percent) = coverage_of(&t.coverage, t.overlap_percent);
+                Topic {
+                    dsv_topic: t.dsv_topic.trim().to_string(),
+                    dsv_page: page(t.dsv_page, plan.page_count),
+                    external_topic: non_empty(t.external_topic),
+                    external_page: ext_doc.and_then(|d| page(t.external_page, d.page_count)),
+                    coverage,
+                    percent,
+                }
             })
             .collect();
         let overlap_percent = overlap_range(&verdict, c.overlap_low, c.overlap_high);
@@ -1363,6 +1424,7 @@ fn validate(
             overlap_percent,
             overlap_credits,
             outcomes,
+            content,
             notes: c
                 .notes
                 .into_iter()
@@ -1438,7 +1500,7 @@ fn validate(
     rules.truncate(5);
 
     Assessment {
-        version: 3,
+        version: 4,
         language,
         summary: m.summary.trim().to_string(),
         external_courses,
@@ -1447,6 +1509,22 @@ fn validate(
         rules,
         searched: plans.len(),
     }
+}
+
+/// A comparison row's coverage label and, for a `partly` row, how much of
+/// the DSV side the model says is covered. Anything it did not label is a
+/// gap, and a percentage outside the range the prompt asks for is dropped.
+/// Shared by the outcome and content tables.
+fn coverage_of(coverage: &str, overlap_percent: i64) -> (String, Option<u8>) {
+    let percent = (coverage == "partly")
+        .then(|| u8::try_from(overlap_percent).ok())
+        .flatten()
+        .filter(|p| (5..=95).contains(p));
+    let label = match coverage {
+        "covered" | "partly" => coverage,
+        _ => "gap",
+    };
+    (label.to_string(), percent)
 }
 
 /// Widest range kept. The prompt asks for at most 20 points; past this the
@@ -1561,6 +1639,44 @@ fn verdict_label(verdict: &str, sv: bool) -> &'static str {
     }
 }
 
+/// One comparison table of the plain rendering, nothing when it has no
+/// rows. The outcome and content tables have the same three columns and
+/// differ only in their headings.
+fn render_table<'a>(
+    out: &mut String,
+    sv: bool,
+    headings: (&str, &str),
+    rows: impl Iterator<Item = (&'a str, &'a str, &'a str, Option<u8>)>,
+) {
+    let cell = |s: &str| s.replace('|', "/").replace('\n', " ");
+    let mut rows = rows.peekable();
+    if rows.peek().is_none() {
+        return;
+    }
+    let _ = writeln!(
+        out,
+        "\n| {} | {} | {} |\n|---|---|---|",
+        headings.0,
+        headings.1,
+        if sv { "Täckning" } else { "Coverage" }
+    );
+    for (dsv, external, coverage, percent) in rows {
+        let label = match (coverage, sv) {
+            ("covered", false) => "Covered",
+            ("partly", false) => "Partly",
+            (_, false) => "Gap",
+            ("covered", true) => "Täckt",
+            ("partly", true) => "Delvis",
+            (_, true) => "Saknas",
+        };
+        let label = match percent {
+            Some(p) => format!("{label} (~{p} %)"),
+            None => label.to_string(),
+        };
+        let _ = writeln!(out, "| {} | {} | {} |", cell(dsv), cell(external), label);
+    }
+}
+
 /// Plain rendering of an assessment, stored as the message text: what the
 /// model sees in follow-up turns and what any view without the cards shows.
 pub fn render_markdown(a: &Assessment) -> String {
@@ -1613,37 +1729,38 @@ pub fn render_markdown(a: &Assessment) -> String {
         for n in &c.notes {
             let _ = writeln!(out, "- {}: {}", n.label, n.value);
         }
-        if !c.outcomes.is_empty() {
-            let _ = writeln!(
-                out,
-                "\n| {} | {} | {} |\n|---|---|---|",
+        render_table(
+            &mut out,
+            sv,
+            (
                 l("DSV outcome", "DSV-mål"),
                 l("Closest external outcome", "Närmaste externa mål"),
-                l("Coverage", "Täckning")
-            );
-            for o in &c.outcomes {
-                let coverage = match (o.coverage.as_str(), sv) {
-                    ("covered", false) => "Covered",
-                    ("partly", false) => "Partly",
-                    (_, false) => "Gap",
-                    ("covered", true) => "Täckt",
-                    ("partly", true) => "Delvis",
-                    (_, true) => "Saknas",
-                };
-                let coverage = match o.percent {
-                    Some(p) => format!("{coverage} (~{p} %)"),
-                    None => coverage.to_string(),
-                };
-                let cell = |s: &str| s.replace('|', "/").replace('\n', " ");
-                let _ = writeln!(
-                    out,
-                    "| {} | {} | {} |",
-                    cell(&o.dsv_outcome),
-                    cell(o.external_outcome.as_deref().unwrap_or("")),
-                    coverage
-                );
-            }
-        }
+            ),
+            c.outcomes.iter().map(|o| {
+                (
+                    o.dsv_outcome.as_str(),
+                    o.external_outcome.as_deref().unwrap_or(""),
+                    o.coverage.as_str(),
+                    o.percent,
+                )
+            }),
+        );
+        render_table(
+            &mut out,
+            sv,
+            (
+                l("DSV content", "DSV-innehåll"),
+                l("Closest external content", "Närmaste externa innehåll"),
+            ),
+            c.content.iter().map(|t| {
+                (
+                    t.dsv_topic.as_str(),
+                    t.external_topic.as_deref().unwrap_or(""),
+                    t.coverage.as_str(),
+                    t.percent,
+                )
+            }),
+        );
         let _ = writeln!(
             out,
             "\n**{}: {}**\n\n{}",
@@ -1845,7 +1962,7 @@ mod tests {
                     "code": "IB999X", "external_file": "kth.pdf", "verdict": "full",
                     "verdict_reason": "", "overlap_note": "",
                     "overlap_low": 90, "overlap_high": 100,
-                    "outcomes": [], "notes": []
+                    "outcomes": [], "content": [], "notes": []
                 },
                 {
                     "code": "prog1", "external_file": "KTH.PDF", "verdict": "partial",
@@ -1862,6 +1979,17 @@ mod tests {
                         { "dsv_outcome": "Test code", "dsv_page": 2,
                           "external_outcome": "Unit tests", "external_page": 1, "coverage": "partly",
                           "overlap_percent": 30 }
+                    ],
+                    "content": [
+                        { "dsv_topic": "Variables and control flow", "dsv_page": 1,
+                          "external_topic": "Control flow", "external_page": 2,
+                          "coverage": "covered", "overlap_percent": 100 },
+                        { "dsv_topic": "  ", "dsv_page": 1,
+                          "external_topic": "Nothing", "external_page": 1,
+                          "coverage": "covered", "overlap_percent": 100 },
+                        { "dsv_topic": "Version control", "dsv_page": 9,
+                          "external_topic": "", "external_page": 1,
+                          "coverage": "partly", "overlap_percent": 40 }
                     ],
                     "notes": [
                         { "label": "Language", "value": "Python vs Java" },
@@ -1940,6 +2068,21 @@ mod tests {
             c.outcomes.iter().map(|o| o.percent).collect::<Vec<_>>(),
             vec![None, None, Some(30)]
         );
+        // The content table is checked the same way: a row naming no DSV
+        // topic is dropped, a page outside the plan cleared, and only a
+        // partly covered topic carries a percentage.
+        assert_eq!(
+            c.content
+                .iter()
+                .map(|t| (t.dsv_topic.as_str(), t.dsv_page, t.percent))
+                .collect::<Vec<_>>(),
+            vec![
+                ("Variables and control flow", Some(1), None),
+                ("Version control", None, Some(40)),
+            ]
+        );
+        assert_eq!(c.content[0].external_topic.as_deref(), Some("Control flow"));
+        assert_eq!(c.content[1].external_topic, None);
         // The range is put in order, and its middle (50 %) of 7.5 credits
         // is given to the half credit.
         assert_eq!(c.overlap_percent, Some(OverlapRange { low: 40, high: 60 }));
@@ -1964,7 +2107,7 @@ mod tests {
         assert_eq!(a.rules[0].page, Some(3));
         assert!(a.rules[0].url.is_some());
         assert_eq!(a.rules[1].document, "Lokal examensordning");
-        assert_eq!(a.version, 3);
+        assert_eq!(a.version, 4);
     }
 
     #[test]
@@ -2009,9 +2152,11 @@ mod tests {
         for o in c["outcomes"].as_array_mut().unwrap() {
             o.as_object_mut().unwrap().remove("percent");
         }
+        c.remove("content");
         let read: Assessment = serde_json::from_value(stored).unwrap();
         assert_eq!(read.candidates[0].overlap_percent, None);
         assert_eq!(read.candidates[0].outcomes[2].percent, None);
+        assert!(read.candidates[0].content.is_empty());
     }
 
     #[test]
@@ -2053,7 +2198,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rendering_carries_the_verdict_and_the_outcome_table() {
+    fn the_rendering_carries_the_verdict_and_both_tables() {
         let m: ModelAssessment = serde_json::from_value(model_json()).unwrap();
         let a = validate(
             m,
@@ -2077,6 +2222,19 @@ mod tests {
         assert!(text.contains("**Overlap: partial overlap**"), "{text}");
         assert!(
             text.contains("| Test code | Unit tests | Partly (~30 %) |"),
+            "{text}"
+        );
+        // The content table follows the outcomes, with its own heading row.
+        assert!(
+            text.contains("| DSV content | Closest external content | Coverage |"),
+            "{text}"
+        );
+        assert!(
+            text.contains("| Variables and control flow | Control flow | Covered |"),
+            "{text}"
+        );
+        assert!(
+            text.find("| DSV outcome |") < text.find("| DSV content |"),
             "{text}"
         );
         assert!(

@@ -2,7 +2,9 @@
 
 No staff labels are needed: every case is a real DSV course plan turned
 into an "external" syllabus, so the plan it came from is the right match
-and its outcomes are the right rows.
+and its outcomes are the right rows. No variant touches the plan's course
+content section, so every row of the content table should come back
+covered, whatever the outcomes were made to say.
 
     load-plans  (dev only) put real DSV plans into a local backend's plan
             archive, the way the nightly Daisy sync does, so the dev
@@ -539,7 +541,11 @@ def score_row(row: dict, case: dict, syllabus: str) -> dict:
         s["overlap_error"] = abs(s["overlap_mid"] - expected)
         s["overlap_ok"] = r["low"] - 15 <= expected <= r["high"] + 15
     hit, labels, exact, binary = set(), 0, 0, 0
-    cites = {"dsv_ok": 0, "dsv_checked": 0, "ext_ok": 0, "ext_checked": 0, "no_page": 0}
+    cites = {
+        "dsv_ok": 0, "dsv_checked": 0, "ext_ok": 0, "ext_checked": 0, "no_page": 0,
+        "content_dsv_ok": 0, "content_dsv_checked": 0,
+        "content_ext_ok": 0, "content_ext_checked": 0,
+    }
     for o in cand["outcomes"]:
         i = best_outcome(o["dsv_outcome"], outcomes)
         if i is not None:
@@ -558,6 +564,22 @@ def score_row(row: dict, case: dict, syllabus: str) -> dict:
             page = page_text(syllabus, o["external_page"]) or ""
             cites["ext_checked"] += 1
             cites["ext_ok"] += containment(o["external_outcome"], page) >= MATCH_THRESHOLD
+    content = cand.get("content") or []
+    # Every variant keeps the plan's content section whole, so each row
+    # of the content table should be covered; the citations are checked
+    # the same way as the outcomes'.
+    if content:
+        s["content_rows"] = len(content)
+        s["content_covered"] = sum(1 for x in content if x["coverage"] == "covered") / len(content)
+        for x in content:
+            if x.get("dsv_page"):
+                page = case["dsv_pages"][x["dsv_page"] - 1] if x["dsv_page"] <= len(case["dsv_pages"]) else ""
+                cites["content_dsv_checked"] += 1
+                cites["content_dsv_ok"] += containment(x["dsv_topic"], page) >= MATCH_THRESHOLD
+            if x.get("external_topic") and x.get("external_page"):
+                page = page_text(syllabus, x["external_page"]) or ""
+                cites["content_ext_checked"] += 1
+                cites["content_ext_ok"] += containment(x["external_topic"], page) >= MATCH_THRESHOLD
     s["rows"] = len(cand["outcomes"])
     s["outcome_recall"] = len(hit) / len(outcomes)
     s["unmatched_rows"] = len(cand["outcomes"]) - sum(
@@ -619,6 +641,8 @@ def score(args) -> None:
         ("rows matching no outcome (mean)", lambda g: mean(s.get("unmatched_rows") for s in g)),
         ("coverage label exact", lambda g: mean(s.get("coverage_exact") for s in g)),
         ("coverage covered/not right", lambda g: mean(s.get("coverage_binary") for s in g)),
+        ("content rows (mean)", lambda g: mean(s.get("content_rows") for s in g)),
+        ("content rows called covered", lambda g: mean(s.get("content_covered") for s in g)),
         ("overlap estimate given", lambda g: f"{sum(1 for s in g if 'overlap_mid' in s)}/{len(g)}"),
         ("overlap estimate % (mean middle)", lambda g: mean(s.get("overlap_mid") for s in g)),
         ("overlap estimate off by (mean points)", lambda g: mean(s.get("overlap_error") for s in g)),
@@ -630,6 +654,14 @@ def score(args) -> None:
         (
             "external page citations right",
             lambda g: f"{sum(s.get('ext_ok', 0) for s in g)}/{sum(s.get('ext_checked', 0) for s in g)}",
+        ),
+        (
+            "DSV content page citations right",
+            lambda g: f"{sum(s.get('content_dsv_ok', 0) for s in g)}/{sum(s.get('content_dsv_checked', 0) for s in g)}",
+        ),
+        (
+            "external content page citations right",
+            lambda g: f"{sum(s.get('content_ext_ok', 0) for s in g)}/{sum(s.get('content_ext_checked', 0) for s in g)}",
         ),
         ("rows without DSV page", lambda g: str(sum(s.get("no_page", 0) for s in g))),
         ("plans added by research (mean)", lambda g: mean(s["plans_added"] for s in g)),

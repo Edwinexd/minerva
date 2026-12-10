@@ -461,10 +461,15 @@ prose answer. The reply is one schema-bound call
 The envelope is generated in schema order, and `serde_json` sorts a
 map's keys, so `answer` comes first: `strategy::reply_stream` scans the
 arriving JSON and sends a written answer on token by token like any
-other chat. A comparison cannot be streamed, since its cards are drawn
-from the finished structure, so each candidate it opens is reported as a
-`writing` event instead, and a reasoning model's thinking on this call
-goes to the thinking trace while it is the only progress there is.
+other chat. A comparison streams as its cards: the scanner closes off
+the envelope so far, `partial_comparison` fills the fields the model has
+not reached from the schema and checks the result exactly as the
+finished one is checked, and the cards go to the client as an
+`assessment` event per row written. The card still being written carries
+no verdict (it is written after its tables) and leaves a row's unwritten
+half blank, so nothing half-made is shown as final. A reasoning model's
+thinking on this call goes to the thinking trace while it is the only
+progress there is.
 Anthropic emulates structured output with a forced tool whose JSON its
 stream does not forward, so routes that are not OpenAI-compatible keep
 the blocking request and send a written answer whole.

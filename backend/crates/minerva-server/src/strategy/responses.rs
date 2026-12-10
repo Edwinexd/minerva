@@ -27,6 +27,46 @@ pub const OUTPUT_ITEMS_KEY: &str = "minerva_responses_output";
 /// Reasoning effort for research rounds.
 pub const REASONING_EFFORT: &str = "medium";
 
+/// Reasoning summaries, the only form in which OpenAI shows a reasoning
+/// model's thinking. Without this the round streams nothing at all until
+/// it has finished thinking, and a round that only calls tools streams
+/// nothing ever: the live disclosure is then a list of tool rows with
+/// no thinking in it. `auto` lets the model pick the detail.
+pub const REASONING_SUMMARY: &str = "auto";
+
+/// Set once the endpoint has refused to summarise. OpenAI gates
+/// reasoning summaries on a verified organisation, and an unverified one
+/// is answered with a 400 naming the parameter. Falling back silently to
+/// a route with no reasoning at all would cost the research phase its
+/// model for the sake of a progress display, so the request is sent
+/// again without the summary and every later round skips it too.
+static SUMMARY_REFUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the error from a refused request is about the summary, in
+/// which case the same request is worth sending again without one.
+pub fn refused_the_summary(error: &str) -> bool {
+    let error = error.to_lowercase();
+    error.contains("summary") && (error.contains("verif") || error.contains("unsupported"))
+}
+
+/// Remember that the summary was refused, for every later round.
+pub fn remember_summary_refused() {
+    SUMMARY_REFUSED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn summary_refused() -> bool {
+    SUMMARY_REFUSED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The same body with no reasoning summary asked for.
+pub fn without_summary(body: &Value) -> Value {
+    let mut body = body.clone();
+    if let Some(reasoning) = body["reasoning"].as_object_mut() {
+        reasoning.remove("summary");
+    }
+    body
+}
+
 /// Whether a research round served by `provider_id` uses the Responses API.
 pub fn uses_responses_api(provider_id: &str) -> bool {
     provider_id == PROVIDER_OPENAI
@@ -63,13 +103,18 @@ pub fn build_body(
     catalog: &[Value],
     max_output_tokens: i32,
 ) -> Value {
+    let reasoning = if summary_refused() {
+        json!({ "effort": REASONING_EFFORT })
+    } else {
+        json!({ "effort": REASONING_EFFORT, "summary": REASONING_SUMMARY })
+    };
     json!({
         "model": model,
         "instructions": instructions,
         "input": to_input(history),
         "tools": to_tools(catalog),
         "tool_choice": "auto",
-        "reasoning": { "effort": REASONING_EFFORT },
+        "reasoning": reasoning,
         "include": ["reasoning.encrypted_content"],
         "store": false,
         "stream": true,
@@ -159,6 +204,10 @@ pub struct RoundOutput {
 pub enum StreamEvent {
     /// Visible text, streamed as the live thinking trace.
     Text(String),
+    /// The model's summary of its own reasoning, shown in the trace but
+    /// never kept: the round's reasoning itself comes back encrypted and
+    /// rides on the history, and the transcript is the writeup's handoff.
+    Reasoning(String),
     /// The round finished (or hit its output cap): the function calls, the
     /// items to replay and the usage.
     Done(RoundOutput),
@@ -171,6 +220,10 @@ pub fn parse_event(event: &Value) -> StreamEvent {
     match event["type"].as_str().unwrap_or_default() {
         "response.output_text.delta" => match event["delta"].as_str() {
             Some(delta) if !delta.is_empty() => StreamEvent::Text(delta.to_string()),
+            _ => StreamEvent::Other,
+        },
+        "response.reasoning_summary_text.delta" => match event["delta"].as_str() {
+            Some(delta) if !delta.is_empty() => StreamEvent::Reasoning(delta.to_string()),
             _ => StreamEvent::Other,
         },
         "response.completed" | "response.incomplete" => {
@@ -283,6 +336,27 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_summary_is_told_from_any_other_failure() {
+        assert!(refused_the_summary(
+            "Your organization must be verified to generate reasoning summaries. \
+             Please remove `summary` from the request."
+        ));
+        assert!(refused_the_summary(
+            "Unsupported parameter: 'reasoning.summary' is not supported with this model."
+        ));
+        // Everything else is a real failure and falls through as one.
+        assert!(!refused_the_summary("rate limit reached"));
+        assert!(!refused_the_summary(
+            "The model `gpt-6-luna` does not exist"
+        ));
+
+        let body = json!({"reasoning": {"effort": "medium", "summary": "auto"}});
+        let plain = without_summary(&body);
+        assert_eq!(plain["reasoning"]["effort"], "medium");
+        assert!(plain["reasoning"].get("summary").is_none());
+    }
+
+    #[test]
     fn the_body_asks_for_reasoning_and_flat_tools() {
         let catalog = vec![json!({
             "type": "function",
@@ -290,6 +364,7 @@ mod tests {
         })];
         let body = build_body("gpt-6-luna@flex", "sys", &[], &catalog, 4096);
         assert_eq!(body["reasoning"]["effort"], REASONING_EFFORT);
+        assert_eq!(body["reasoning"]["summary"], REASONING_SUMMARY);
         assert_eq!(body["include"][0], "reasoning.encrypted_content");
         assert_eq!(body["store"], false);
         assert_eq!(body["tools"][0]["name"], "get_plan");
@@ -307,6 +382,11 @@ mod tests {
         assert!(matches!(failed, StreamEvent::Failed(m) if m == "boom"));
         let error = parse_event(&json!({"type": "error", "message": "rate limited"}));
         assert!(matches!(error, StreamEvent::Failed(m) if m == "rate limited"));
+        let reasoning = parse_event(
+            &json!({"type": "response.reasoning_summary_text.delta", "delta": "Letar"}),
+        );
+        assert!(matches!(reasoning, StreamEvent::Reasoning(t) if t == "Letar"));
+        // An empty delta is nothing to show.
         assert!(matches!(
             parse_event(&json!({"type": "response.reasoning_summary_text.delta"})),
             StreamEvent::Other

@@ -635,10 +635,19 @@ teacher checks read the same view.
     any other chat. `serde_json` sorts a map's keys, so the schema (and
     with it a strict provider's generation order) puts `answer` first:
     `strategy::reply_stream` scans the arriving envelope and sends a
-    written answer on token by token, and reports each candidate a
-    comparison opens as a `writing` event, that being the only progress
-    a comparison can show (its cards are drawn from the finished
-    structure, which half an envelope builds none of). A reasoning
+    written answer on token by token. A comparison is drawn as cards, so
+    it streams as cards: every 150ms the scanner closes off the envelope
+    so far (`ReplyScanner::close` finishes the open string, drops a key,
+    number or escape caught half-written, and closes every open array
+    and object), `credit_transfer::partial_comparison` fills what the
+    model has not reached from `reply_schema` and runs the same
+    `validate` the finished one gets, and the cards so far go as an
+    `assessment` event, one per row the model finishes. So rows appear
+    as they are written, nothing is drawn that `finalize` would drop,
+    and no half-written value is ever shown as final: the card being
+    written (`writing` on the event) shows no verdict, because a verdict
+    is written after the tables it belongs to, and a row with no
+    external text yet is left blank rather than called a gap. A reasoning
     model's thinking on this call goes to the thinking trace as
     `thinking_token`, reopening the disclosure, so the wait says what is
     happening; only the research phase's trace is persisted. The trace

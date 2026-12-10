@@ -23,9 +23,14 @@
 //! - [`ReplyEvent::Answer`]: decoded text of the root `answer` string,
 //!   streamed on to the client as ordinary tokens.
 //! - [`ReplyEvent::Candidate`]: a plan code the comparison has started
-//!   writing, which is the only progress a comparison can show (its
-//!   cards are drawn from the finished structure, so there is nothing
-//!   to render from half of it).
+//!   writing.
+//!
+//! A comparison is drawn as cards rather than prose, so showing it as it
+//! is written means rendering half an envelope. [`ReplyScanner::close`]
+//! does that: it returns the text that completes whatever is open (the
+//! string, then every array and object on the stack), so the envelope so
+//! far parses as JSON and the comparison in it can be checked and drawn
+//! exactly like the finished one. Rows appear as the model writes them.
 //!
 //! It is a scanner, not a parser: it tracks just enough structure to
 //! know which string it is inside, and never decides whether the
@@ -87,6 +92,20 @@ pub struct ReplyScanner {
     escape: Escape,
     /// A `\uD83D` waiting for its low surrogate.
     high_surrogate: Option<u16>,
+    /// The newest candidate code read, which is the one still being
+    /// written until the next one opens.
+    writing: Option<String>,
+    /// Bytes of the envelope read so far, and where the string or bare
+    /// literal being read opened. A snapshot cuts back to there rather
+    /// than keeping half of it: a key the model has not finished
+    /// naming is no field at all, and half of `60` is `6`, which is a
+    /// number it never wrote.
+    consumed: usize,
+    string_start: Option<usize>,
+    literal_start: Option<usize>,
+    /// Where the `\` of the escape being read sits, for the same
+    /// reason: completing half of `\u00e5` would invent a character.
+    escape_start: Option<usize>,
 }
 
 impl Default for ReplyScanner {
@@ -104,6 +123,11 @@ impl ReplyScanner {
             buf: String::new(),
             escape: Escape::None,
             high_surrogate: None,
+            writing: None,
+            consumed: 0,
+            string_start: None,
+            literal_start: None,
+            escape_start: None,
         }
     }
 
@@ -116,6 +140,7 @@ impl ReplyScanner {
             } else {
                 self.in_structure(c);
             }
+            self.consumed += c.len_utf8();
         }
         // The answer goes out as it is written; one event per chunk
         // keeps the SSE traffic in step with the provider's deltas.
@@ -123,6 +148,61 @@ impl ReplyScanner {
             events.push(ReplyEvent::Answer(std::mem::take(&mut self.buf)));
         }
         events
+    }
+
+    /// The plan code of the candidate being written, which is the newest
+    /// one opened. Its card is the one still filling in.
+    pub fn writing(&self) -> Option<&str> {
+        self.writing.as_deref()
+    }
+
+    /// The envelope so far, completed so that it parses as JSON: the
+    /// string the model is in the middle of is closed, a key with no
+    /// value yet gets `null`, a trailing separator is dropped and every
+    /// open array and object is closed. The result is what the model has
+    /// actually written and nothing else, so a comparison read out of it
+    /// is the real one, just short of its last rows.
+    ///
+    /// `None` when there is nothing to close yet. The text may still fail
+    /// to parse (a number cut after its decimal point, say); the caller
+    /// treats that as "no snapshot this time" and tries again on the next
+    /// delta, a few characters later.
+    pub fn close(&self, raw: &str) -> Option<String> {
+        if self.stack.is_empty() {
+            return None;
+        }
+        let mut out = String::with_capacity(raw.len() + self.stack.len() + 8);
+        // A key with no value yet, or a number still being written, is
+        // cut back to where it started; the `:` left behind becomes
+        // `null` below, which reads as the field's default.
+        let cut = match self.target {
+            Some(_) if self.is_key => self.string_start,
+            Some(_) if self.escape != Escape::None => self.escape_start,
+            Some(_) => None,
+            None => self.literal_start,
+        };
+        match cut {
+            Some(at) if at <= raw.len() => out.push_str(&raw[..at]),
+            _ => out.push_str(raw),
+        }
+        if self.target.is_some() && !self.is_key {
+            out.push('"');
+        }
+        while out.ends_with(char::is_whitespace) {
+            out.pop();
+        }
+        if out.ends_with(',') {
+            out.pop();
+        } else if out.ends_with(':') {
+            out.push_str("null");
+        }
+        for frame in self.stack.iter().rev() {
+            out.push(match frame {
+                Frame::Object { .. } => '}',
+                Frame::Array => ']',
+            });
+        }
+        Some(out)
     }
 
     /// A character inside a string: decode escapes, and close the string
@@ -153,7 +233,10 @@ impl ReplyScanner {
             Escape::None => {}
         }
         match c {
-            '\\' => self.escape = Escape::Slash,
+            '\\' => {
+                self.escape = Escape::Slash;
+                self.escape_start = Some(self.consumed);
+            }
             '"' => self.close_string(events),
             _ => self.buf.push(c),
         }
@@ -198,6 +281,7 @@ impl ReplyScanner {
             Target::Candidate => {
                 let code = text.trim().to_string();
                 if !code.is_empty() {
+                    self.writing = Some(code.clone());
                     events.push(ReplyEvent::Candidate(code));
                 }
             }
@@ -208,6 +292,13 @@ impl ReplyScanner {
     /// A character outside any string: containers, separators, and the
     /// quote that opens the next string.
     fn in_structure(&mut self, c: char) {
+        // Numbers, `true`, `false` and `null` carry nothing this reads,
+        // but a snapshot has to know it is in the middle of one.
+        if matches!(c, '{' | '[' | '}' | ']' | ',' | '"' | ':') || c.is_whitespace() {
+            self.literal_start = None;
+        } else if self.literal_start.is_none() {
+            self.literal_start = Some(self.consumed);
+        }
         match c {
             '{' => self.stack.push(Frame::Object {
                 key: None,
@@ -224,6 +315,7 @@ impl ReplyScanner {
                 }
             }
             '"' => {
+                self.string_start = Some(self.consumed);
                 self.is_key = matches!(
                     self.stack.last(),
                     Some(Frame::Object {
@@ -299,6 +391,103 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Every prefix of `raw` must close into parseable JSON, and what
+    /// it parses to must be a prefix of the truth: never a row, code or
+    /// character the model has not written.
+    fn every_prefix_closes(raw: &str) {
+        let whole: serde_json::Value = serde_json::from_str(raw).expect("the envelope is JSON");
+        let mut scanner = ReplyScanner::new();
+        let mut seen = String::new();
+        for c in raw.chars() {
+            scanner.push(&c.to_string());
+            seen.push(c);
+            let Some(closed) = scanner.close(&seen) else {
+                continue;
+            };
+            let parsed: serde_json::Value = match serde_json::from_str(&closed) {
+                Ok(v) => v,
+                // A number cut mid-way is the one shape that cannot be
+                // closed; the next character settles it.
+                Err(_) => continue,
+            };
+            assert!(
+                is_prefix_of(&parsed, &whole),
+                "snapshot at {} characters is not part of the real envelope:\n{closed}",
+                seen.chars().count()
+            );
+        }
+        // The last one is the whole thing.
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&scanner.close(&seen).unwrap_or(seen)).ok(),
+            Some(whole)
+        );
+    }
+
+    /// Whether `part` is `whole` with trailing content not yet written:
+    /// same values throughout, arrays possibly shorter, objects possibly
+    /// missing keys, and the one string being written a prefix of its
+    /// final text.
+    fn is_prefix_of(part: &serde_json::Value, whole: &serde_json::Value) -> bool {
+        use serde_json::Value;
+        match (part, whole) {
+            (Value::Object(p), Value::Object(w)) => p
+                .iter()
+                .all(|(k, v)| w.get(k).is_some_and(|wv| is_prefix_of(v, wv))),
+            (Value::Array(p), Value::Array(w)) => {
+                p.len() <= w.len() && p.iter().zip(w).all(|(a, b)| is_prefix_of(a, b))
+            }
+            (Value::String(p), Value::String(w)) => w.starts_with(p.as_str()),
+            // A key reached before its value reads as null.
+            (Value::Null, _) => true,
+            (p, w) => p == w,
+        }
+    }
+
+    #[test]
+    fn a_comparison_closes_into_the_rows_written_so_far() {
+        let raw = serde_json::json!({
+            "answer": "",
+            "comparison": {
+                "candidates": [{
+                    "code": "IB440C",
+                    "content": [{"coverage": "covered", "dsv_page": 1,
+                                 "dsv_topic": "Klasser och arv",
+                                 "external_page": 2, "external_topic": "Classes",
+                                 "overlap_percent": 0}],
+                    "outcomes": [{"coverage": "partly", "dsv_outcome": "skriva program",
+                                  "dsv_page": 1, "external_outcome": "write programs",
+                                  "external_page": 2, "overlap_percent": 60}],
+                    "verdict": "partial",
+                    "verdict_reason": "Täcker programmeringen, \"men inte\" analysen.",
+                }],
+                "external_courses": [],
+                "ruled_out": [],
+                "rules": [],
+                "summary": "En kandidat.",
+            },
+            "respond_with": "comparison",
+        })
+        .to_string();
+        every_prefix_closes(&raw);
+    }
+
+    #[test]
+    fn an_answer_closes_at_every_escape() {
+        // A snapshot taken inside `\n`, `\u00e5` or `\"` must still close.
+        let raw = r#"{"answer":"Rad\n\u00e5 \"citat\" \\ slut","comparison":{"candidates":[]},"respond_with":"answer"}"#;
+        every_prefix_closes(raw);
+    }
+
+    #[test]
+    fn the_candidate_being_written_is_the_newest_one() {
+        let mut scanner = ReplyScanner::new();
+        assert_eq!(scanner.writing(), None);
+        scanner.push(r#"{"answer":"","comparison":{"candidates":[{"code":"IB130N","#);
+        assert_eq!(scanner.writing(), Some("IB130N"));
+        scanner.push(r#""verdict":"full"},{"code":"IB440C","#);
+        assert_eq!(scanner.writing(), Some("IB440C"));
     }
 
     #[test]

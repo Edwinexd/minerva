@@ -68,11 +68,17 @@ export interface ChatTranscriptProps<M extends ChatBubbleMessage> {
   toolEvents?: ToolEvent[]
   /**
    * What the reply is working on, when it can say: a credit transfer
-   * comparison names the candidate it is writing, since its cards can
-   * only be drawn from the finished reply. Shown in place of the bare
-   * dots; `null` on every other turn.
+   * comparison names the candidate it is writing. Shown in place of the
+   * bare dots; `null` on every other turn.
    */
   writingLabel?: string | null
+  /**
+   * The in-flight structured answer, drawn as it arrives: a credit
+   * transfer comparison's cards fill in row by row while the model
+   * writes them. Takes the place of the streaming bubble, which is what
+   * the persisted message does too once the turn closes.
+   */
+  streamingAssessment?: React.ReactNode
   /** True while research phase is active. */
   thinkingActive?: boolean
   /**
@@ -121,6 +127,7 @@ export function ChatTranscript<M extends ChatBubbleMessage>({
   thinkingTokens,
   toolEvents,
   writingLabel,
+  streamingAssessment,
   thinkingActive,
   thinkingDurationMs,
   thinkingHidden,
@@ -286,13 +293,28 @@ export function ChatTranscript<M extends ChatBubbleMessage>({
             )}
           <div className="flex justify-start">
             <div
-              className="bg-muted rounded-lg px-4 py-2 max-w-[80%]"
-              aria-live="polite"
+              className={
+                streamingAssessment
+                  ? "w-full"
+                  : "bg-muted rounded-lg px-4 py-2 max-w-[80%]"
+              }
+              // A structured answer grows by a row every second or so,
+              // and the whole card re-renders each time: announcing
+              // that would read the comparison aloud over and over, so
+              // only the status line below is live.
+              aria-live={streamingAssessment ? "off" : "polite"}
               aria-atomic="false"
               aria-busy={streaming}
               aria-label={assistantResponseLabel}
             >
-              {streamedTokens ? (
+              {streamingAssessment ? (
+                <>
+                  <output className="sr-only">
+                    {writingLabel || assistantResponseLabel}
+                  </output>
+                  {streamingAssessment}
+                </>
+              ) : streamedTokens ? (
                 // Pass a no-op `onCitationClick` so the `[#N]`
                 // markers render as styled badges during streaming
                 // even though we can't act on a click yet (the

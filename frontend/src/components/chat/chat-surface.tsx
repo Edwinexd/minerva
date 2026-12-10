@@ -43,6 +43,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PrivacyAckBanner } from "@/components/privacy-ack"
 import { AegisShieldFilled } from "@/components/icons/aegis-shield-filled"
+import { AssessmentView } from "@/components/credit-transfer/assessment-view"
+
 import { ChatTranscript, type PersistedThinking } from "./chat-transcript"
 import type { ChatBubbleLabels, ChatBubbleMessage } from "./chat-bubble"
 import type { ThinkingBlockLabels } from "./thinking-block"
@@ -720,6 +722,14 @@ export function ChatSurface<M extends ChatBubbleMessage>({
                 thinkingHidden={stream.thinkingHidden}
                 writingLabel={
                   stream.writingCode ? labels.writingCandidate(stream.writingCode) : null
+                }
+                streamingAssessment={
+                  stream.partialAssessment ? (
+                    <AssessmentView
+                      assessment={stream.partialAssessment}
+                      writing={stream.writingCode}
+                    />
+                  ) : null
                 }
                 bubbleLabels={labels.bubble}
                 thinkingLabels={labels.thinking}

@@ -711,7 +711,7 @@ def credit_transfer() -> graphviz.Digraph:
         _box(c, "research", "research phase", shape="diamond", bold=False,
              subtitle="tool_use_enabled: document + rule tools,<BR/>search_plans, get_plan (corpus up to 10)")
         _box(c, "reply", "credit_transfer_reply",
-             subtitle="one schema-bound call:<BR/>answer | comparison;<BR/>streamed: answer token by token,<BR/>a comparison names each candidate<BR/>(FLARE restarts skipped)")
+             subtitle="one schema-bound call:<BR/>answer | comparison;<BR/>streamed: answer token by token,<BR/>a comparison card by card<BR/>(FLARE restarts skipped)")
         c.edge("prompt", "research")
         c.edge("research", "reply", label="writeup reads\nthe grown corpus")
 

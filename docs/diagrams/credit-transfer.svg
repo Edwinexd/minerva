@@ -376,14 +376,14 @@
 <!-- reply -->
 <g id="node20" class="node">
 <title>reply</title>
-<path fill="#ffffff" stroke="transparent" d="M399.5,-312C399.5,-312 556.5,-312 556.5,-312 562.5,-312 568.5,-318 568.5,-324 568.5,-324 568.5,-370 568.5,-370 568.5,-376 562.5,-382 556.5,-382 556.5,-382 399.5,-382 399.5,-382 393.5,-382 387.5,-376 387.5,-370 387.5,-370 387.5,-324 387.5,-324 387.5,-318 393.5,-312 399.5,-312"/>
-<text text-anchor="start" x="414.5" y="-367.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">credit_transfer_reply</text>
-<text text-anchor="start" x="424" y="-357.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">one schema&#45;bound call:</text>
-<text text-anchor="start" x="430" y="-348.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">answer | comparison;</text>
-<text text-anchor="start" x="400.5" y="-339.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">streamed: answer token by token,</text>
-<text text-anchor="start" x="395" y="-330.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">a comparison names each candidate</text>
-<text text-anchor="start" x="422.5" y="-321.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">(FLARE restarts skipped)</text>
-<path fill="none" stroke="#444444" d="M399.5,-312C399.5,-312 556.5,-312 556.5,-312 562.5,-312 568.5,-318 568.5,-324 568.5,-324 568.5,-370 568.5,-370 568.5,-376 562.5,-382 556.5,-382 556.5,-382 399.5,-382 399.5,-382 393.5,-382 387.5,-376 387.5,-370 387.5,-370 387.5,-324 387.5,-324 387.5,-318 393.5,-312 399.5,-312"/>
+<path fill="#ffffff" stroke="transparent" d="M405,-312C405,-312 551,-312 551,-312 557,-312 563,-318 563,-324 563,-324 563,-370 563,-370 563,-376 557,-382 551,-382 551,-382 405,-382 405,-382 399,-382 393,-376 393,-370 393,-370 393,-324 393,-324 393,-318 399,-312 405,-312"/>
+<text text-anchor="start" x="414" y="-367.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">credit_transfer_reply</text>
+<text text-anchor="start" x="423.5" y="-357.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">one schema&#45;bound call:</text>
+<text text-anchor="start" x="429.5" y="-348.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">answer | comparison;</text>
+<text text-anchor="start" x="400" y="-339.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">streamed: answer token by token,</text>
+<text text-anchor="start" x="417" y="-330.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">a comparison card by card</text>
+<text text-anchor="start" x="422" y="-321.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#000000">(FLARE restarts skipped)</text>
+<path fill="none" stroke="#444444" d="M405,-312C405,-312 551,-312 551,-312 557,-312 563,-318 563,-324 563,-324 563,-370 563,-370 563,-376 557,-382 551,-382 551,-382 405,-382 405,-382 399,-382 393,-376 393,-370 393,-370 393,-324 393,-324 393,-318 399,-312 405,-312"/>
 </g>
 <!-- research&#45;&gt;reply -->
 <g id="edge13" class="edge">
@@ -464,4 +464,4 @@
 </g>
 </g>
 </svg>
-<!-- build.py sha256: d0461fa59f6b5fe15e7ce545e73e523903fb1db99649570e09c62e44dcdd717c -->
+<!-- build.py sha256: 5c3b21cb76a1f9333d245b0eed14966ac7f4d3ef7db78f2a54558183668ea126 -->

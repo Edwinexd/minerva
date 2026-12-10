@@ -251,6 +251,7 @@
       "level": "Nivå",
       "outcomesCovered": "Täckta lärandemål",
       "contentCovered": "Täckt innehåll",
+      "writingCard": "Jämför...",
       "writingCandidate": "Jämför {{code}}...",
       "coveredOf": "{{covered}} av {{total}}",
       "partlyCount_one": "({{count}} delvis)",

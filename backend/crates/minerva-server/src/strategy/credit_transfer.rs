@@ -601,6 +601,102 @@ fn finish_reply(
     }
 }
 
+/// The comparison as far as the model has written it, checked exactly
+/// like the finished one, so its cards can be drawn while it is still
+/// being written rather than appearing whole at the end.
+///
+/// `closed` is [`super::reply_stream::ReplyScanner::close`]'s completion
+/// of the raw envelope so far. `None` when it does not parse, when the
+/// model is writing an answer rather than a comparison, or when no
+/// candidate has survived the check yet: in each of those there is
+/// nothing to draw, and the next delta tries again.
+pub fn partial_comparison(
+    ctx: &GenerationContext,
+    corpus: &Corpus,
+    closed: &str,
+) -> Option<Assessment> {
+    finish_partial(
+        (ctx.workspace_id, ctx.conversation_id),
+        note_language(&ctx.user_content),
+        corpus,
+        closed,
+    )
+}
+
+/// [`partial_comparison`] without the context, like [`finish_reply`].
+fn finish_partial(
+    ids: (Uuid, Uuid),
+    language: &str,
+    corpus: &Corpus,
+    closed: &str,
+) -> Option<Assessment> {
+    let envelope: serde_json::Value = serde_json::from_str(closed.trim()).ok()?;
+    let mut comparison = envelope.get("comparison")?.clone();
+    fill_from_schema(&mut comparison, &reply_schema()["properties"]["comparison"]);
+    let model: ModelAssessment = serde_json::from_value(comparison).ok()?;
+    let assessment = validate(
+        model,
+        ids,
+        language,
+        &corpus.externals,
+        &corpus.plans,
+        &corpus.rules,
+    );
+    (!assessment.candidates.is_empty()).then_some(assessment)
+}
+
+/// Add every property of the schema the value has not reached yet, as
+/// the empty value of its type, so a snapshot of half an envelope reads
+/// like a whole one. The schema is the only description of the shape, so
+/// a field added there needs nothing here, and the structs themselves
+/// stay strict: a *finished* reply missing a field is still an error,
+/// and still falls through to another route.
+fn fill_from_schema(value: &mut serde_json::Value, schema: &serde_json::Value) {
+    match schema["type"].as_str() {
+        Some("object") => {
+            let Some(properties) = schema["properties"].as_object() else {
+                return;
+            };
+            if !value.is_object() {
+                *value = serde_json::json!({});
+            }
+            let object = value.as_object_mut().expect("just made it an object");
+            for (name, sub) in properties {
+                let entry = object
+                    .entry(name.clone())
+                    .or_insert(serde_json::Value::Null);
+                if entry.is_null() {
+                    *entry = empty_of_type(sub);
+                }
+                fill_from_schema(entry, sub);
+            }
+        }
+        Some("array") => {
+            if !value.is_array() {
+                *value = serde_json::json!([]);
+            }
+            let items = &schema["items"];
+            for element in value.as_array_mut().expect("just made it an array") {
+                fill_from_schema(element, items);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The empty value of a schema type. An enum is a string, so it is `""`,
+/// which `validate` reads as the fallback of its field (an unknown
+/// verdict is `none`, unknown coverage is `gap`) rather than as a choice
+/// the model made.
+fn empty_of_type(schema: &serde_json::Value) -> serde_json::Value {
+    match schema["type"].as_str() {
+        Some("object") => serde_json::json!({}),
+        Some("array") => serde_json::json!([]),
+        Some("integer") | Some("number") => serde_json::json!(0),
+        _ => serde_json::json!(""),
+    }
+}
+
 /// The prose of a written reply, or `None` when the envelope carries a
 /// comparison (or cannot be read). `complete_reply` sends this to the
 /// client for the one route it could not stream, so the parsing of the
@@ -2304,6 +2400,40 @@ mod tests {
         }
         // The route that cannot be streamed sends it whole from here.
         assert!(written_answer(raw).unwrap().starts_with("Nivån avgörs"));
+    }
+
+    #[test]
+    fn half_a_comparison_is_read_as_what_is_written_so_far() {
+        // What the scanner hands over part-way through a candidate: the
+        // first outcome written, the second mid-row, nothing after it.
+        let closed = r#"{"answer":"","comparison":{"candidates":[{"code":"IB133N",
+            "content":[],
+            "outcomes":[{"coverage":"covered","dsv_outcome":"skriva program",
+                         "dsv_page":1,"external_outcome":"write programs",
+                         "external_page":1,"overlap_percent":0},
+                        {"coverage":"partly","dsv_outcome":"anvanda bibliotek"}]}]}}"#;
+        let corpus = Corpus {
+            externals: vec![external()],
+            plans: vec![plan("IB133N", 2)],
+            rules: rule_excerpts(),
+        };
+        let ids = (Uuid::nil(), Uuid::nil());
+        let a = finish_partial(ids, "sv", &corpus, closed).expect("a candidate so far");
+        assert_eq!(a.candidates.len(), 1);
+        assert_eq!(a.candidates[0].code, "IB133N");
+        assert_eq!(a.candidates[0].outcomes.len(), 2);
+        // The row still being written has no external text yet, and
+        // nothing invents one.
+        assert_eq!(a.candidates[0].outcomes[1].external_outcome, None);
+        assert_eq!(a.candidates[0].outcomes[1].coverage, "partly");
+        // Fields the model has not reached are empty, not guessed.
+        assert_eq!(a.candidates[0].verdict, "none");
+        assert_eq!(a.summary, "");
+
+        // A code that is not a plan in the corpus is dropped here as it
+        // is in the finished check, so a card is never drawn for one.
+        let unknown = closed.replace("IB133N", "XX999X");
+        assert_eq!(finish_partial(ids, "sv", &corpus, &unknown), None);
     }
 
     #[test]

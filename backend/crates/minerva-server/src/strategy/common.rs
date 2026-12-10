@@ -1591,6 +1591,9 @@ const REPLY_ROUTE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// phase; this call writes it down under a strict schema.
 const REPLY_TEMPERATURE: f64 = 0.2;
 
+/// How often the comparison so far is checked and sent to the client.
+const SNAPSHOT_INTERVAL: std::time::Duration = std::time::Duration::from_millis(150);
+
 /// A course streams its answer while the model writes it, and so does a
 /// credit transfer workspace. Its reply is one schema-bound call for the
 /// whole envelope, but the envelope is generated in schema order and
@@ -1661,6 +1664,7 @@ pub async fn complete_reply(
         let attempt = tokio::time::timeout(
             REPLY_ROUTE_TIMEOUT,
             reply_route(
+                ctx,
                 &http,
                 &route_provider,
                 &route_model,
@@ -1741,12 +1745,22 @@ pub async fn complete_reply(
 /// whole. It is counted as it goes, so a route dropped at the deadline
 /// still reports what it had written.
 ///
+/// A comparison is drawn as cards, so showing it as it is written means
+/// drawing half an envelope: every so often the scanner closes off what
+/// has arrived, `credit_transfer::partial_comparison` checks it exactly
+/// like the finished one, and the cards so far go to the client as an
+/// `assessment` event. Rows therefore appear as the model writes them
+/// instead of the whole comparison landing at the end. The check is the
+/// same code either way, so nothing is drawn that `finalize` would not
+/// keep.
+///
 /// Anthropic emulates structured output with a forced tool, whose JSON
 /// arrives as `input_json_delta`, and its stream forwards only
 /// `text_delta`; streaming it would read an empty envelope. Routes that
 /// are not OpenAI-compatible therefore keep the blocking request.
 #[allow(clippy::too_many_arguments)]
 async fn reply_route(
+    ctx: &super::GenerationContext,
     http: &reqwest::Client,
     provider: &Arc<dyn crate::llm::ChatProvider>,
     model: &str,
@@ -1799,6 +1813,12 @@ async fn reply_route(
     let forward = async {
         let mut scanner = ReplyScanner::new();
         let mut client_connected = true;
+        // Checking the comparison so far means parsing the envelope
+        // again, so it is done on a timer rather than per delta. 150ms
+        // is well under what a row takes to write and far above the
+        // cost of the parse.
+        let mut next_snapshot = tokio::time::Instant::now();
+        let mut sent_rows = 0usize;
         // A disconnected client stops the sending, never the reading:
         // the provider reports usage in its final frame, and the turn is
         // billed whether or not anyone is still watching.
@@ -1845,6 +1865,50 @@ async fn reply_route(
                     .await
                     .is_ok();
             }
+            if !client_connected || tokio::time::Instant::now() < next_snapshot {
+                continue;
+            }
+            next_snapshot = tokio::time::Instant::now() + SNAPSHOT_INTERVAL;
+            let Some(corpus) = ctx.corpus.as_ref() else {
+                continue;
+            };
+            let Some(closed) = scanner.close(raw) else {
+                continue;
+            };
+            let Some(assessment) = super::credit_transfer::partial_comparison(ctx, corpus, &closed)
+            else {
+                continue;
+            };
+            // A whole assessment is tens of kilobytes, so it goes only
+            // when there is a new row to show: one event per row the
+            // model finishes, not one per timer tick.
+            let rows = assessment.candidates.len()
+                + assessment.external_courses.len()
+                + assessment.ruled_out.len()
+                + assessment.rules.len()
+                + assessment
+                    .candidates
+                    .iter()
+                    .map(|c| c.outcomes.len() + c.content.len())
+                    .sum::<usize>();
+            if rows == sent_rows {
+                continue;
+            }
+            let Ok(value) = serde_json::to_value(&assessment) else {
+                continue;
+            };
+            sent_rows = rows;
+            client_connected = tx
+                .send(Ok(Event::default().data(
+                    serde_json::json!({
+                        "type": "assessment",
+                        "assessment": value,
+                        "writing": scanner.writing(),
+                    })
+                    .to_string(),
+                )))
+                .await
+                .is_ok();
         }
     };
 

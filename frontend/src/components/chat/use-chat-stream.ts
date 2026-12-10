@@ -14,6 +14,7 @@
  */
 import { useState } from "react"
 import { ApiError } from "@/lib/api"
+import type { CaseAssessment } from "@/lib/types"
 
 export interface ChatStreamState {
   streaming: boolean
@@ -67,12 +68,19 @@ export interface ChatStreamState {
   thinkingHidden: boolean
   /**
    * Plan code of the candidate a credit transfer comparison is
-   * currently writing (`writing` SSE events). A comparison is one
-   * schema-bound reply whose cards can only be drawn once it is
-   * whole, so this is the only progress it can show; `null` for every
-   * other turn, and cleared as soon as answer tokens arrive.
+   * currently writing (`writing` SSE events). `null` for every other
+   * turn, and cleared as soon as answer tokens arrive. It also marks
+   * which card in `partialAssessment` is the unfinished one.
    */
   writingCode: string | null
+  /**
+   * The comparison as far as the model has written it (`assessment`
+   * SSE events), checked server-side exactly like the finished one, so
+   * the cards can be drawn while they fill in rather than appearing
+   * whole at the end. `null` on every other turn; replaced by the
+   * persisted assessment on the message once the turn closes.
+   */
+  partialAssessment: CaseAssessment | null
 }
 
 export interface ToolEvent {
@@ -142,6 +150,8 @@ export function useChatStream(
   )
   const [thinkingHidden, setThinkingHidden] = useState(false)
   const [writingCode, setWritingCode] = useState<string | null>(null)
+  const [partialAssessment, setPartialAssessment] =
+    useState<CaseAssessment | null>(null)
 
   const reset = () => {
     setStreaming(false)
@@ -154,6 +164,7 @@ export function useChatStream(
     setThinkingDurationMs(null)
     setThinkingHidden(false)
     setWritingCode(null)
+    setPartialAssessment(null)
   }
 
   const send = async (
@@ -171,6 +182,7 @@ export function useChatStream(
     setThinkingDurationMs(null)
     setThinkingHidden(false)
     setWritingCode(null)
+    setPartialAssessment(null)
 
     let success = true
     try {
@@ -257,6 +269,16 @@ export function useChatStream(
                     }
                     return next
                   })
+                } else if (data.type === "assessment") {
+                  // The comparison so far: one event per row the model
+                  // finishes, so the cards grow in place.
+                  setThinkingActive(false)
+                  if (data.assessment && typeof data.assessment === "object") {
+                    setPartialAssessment(data.assessment as CaseAssessment)
+                  }
+                  setWritingCode(
+                    typeof data.writing === "string" ? data.writing : null,
+                  )
                 } else if (data.type === "writing") {
                   // A credit transfer comparison names each candidate
                   // as it starts writing it, so the wait says which
@@ -345,6 +367,7 @@ export function useChatStream(
     thinkingDurationMs,
     thinkingHidden,
     writingCode,
+    partialAssessment,
     send,
     reset,
     setError,

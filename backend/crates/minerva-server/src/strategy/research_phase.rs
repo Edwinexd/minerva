@@ -936,15 +936,33 @@ async fn stream_research_turn(
                 catalog,
                 config.reasoning_max_output_tokens,
             );
-            match common::openai_chat_request(
-                http_client,
-                provider_id,
-                &responses::responses_url(url),
-                key,
-                &body,
-            )
-            .await
-            {
+            let responses_url = responses::responses_url(url);
+            let mut sent =
+                common::openai_chat_request(http_client, provider_id, &responses_url, key, &body)
+                    .await;
+            // A reasoning summary is a progress display, not the point
+            // of the round: an endpoint that refuses it gets the same
+            // request without one, rather than the whole round failing
+            // over to a route with no reasoning at all.
+            if let Err(e) = &sent {
+                if responses::refused_the_summary(e) {
+                    tracing::info!(
+                        provider = provider_id,
+                        model = %model,
+                        "reasoning summaries refused; asking for none from here on"
+                    );
+                    responses::remember_summary_refused();
+                    sent = common::openai_chat_request(
+                        http_client,
+                        provider_id,
+                        &responses_url,
+                        key,
+                        &responses::without_summary(&body),
+                    )
+                    .await;
+                }
+            }
+            match sent {
                 Ok(response) => {
                     read_responses_round(response, config, tx, transcript, disclosure, served_by)
                         .await
@@ -1058,6 +1076,15 @@ async fn read_responses_round(
                         emit_thinking_token(tx, &delta).await;
                     }
                 }
+                // Shown as it arrives, never kept: a round that only
+                // calls tools writes no text at all, so this is the
+                // whole of what the disclosure has to show while the
+                // model works.
+                responses::StreamEvent::Reasoning(delta) => {
+                    if !disclosure.withheld() {
+                        emit_thinking_token(tx, &delta).await;
+                    }
+                }
                 responses::StreamEvent::Done(round) => {
                     return Ok(TurnOutcome {
                         content,
@@ -1166,6 +1193,22 @@ async fn read_chat_round(
             let Some(choice) = parsed["choices"].get(0) else {
                 continue;
             };
+
+            // Reasoning delta: a round that only calls tools writes no
+            // content at all, so without this the disclosure is a list
+            // of tool rows and the model's own thinking is invisible.
+            // Shown, never kept: `transcript` is the research agent's
+            // handoff to the writeup and what is persisted, and raw
+            // reasoning belongs in neither.
+            if !disclosure.withheld() {
+                if let Some(reasoning) = ["reasoning", "reasoning_content"]
+                    .iter()
+                    .find_map(|k| choice["delta"][k].as_str())
+                    .filter(|t| !t.is_empty())
+                {
+                    emit_thinking_token(tx, reasoning).await;
+                }
+            }
 
             // Content delta: forward to client, accumulate, FLARE check.
             if let Some(delta_content) = choice["delta"]["content"].as_str() {

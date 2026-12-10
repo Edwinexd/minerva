@@ -107,6 +107,48 @@ describe("useChatStream", () => {
     await act(async () => void (await finished))
   })
 
+  it("grows the comparison as its rows arrive", async () => {
+    const { result } = renderHook(() => useChatStream("Unknown error"))
+    const sse = sseResponse()
+
+    let finished: Promise<boolean> | undefined
+    await act(async () => {
+      finished = result.current.send("Compare these", async () => sse.response)
+    })
+
+    const card = (rows: number) => ({
+      version: 4,
+      language: "sv",
+      summary: "",
+      external_courses: [],
+      ruled_out: [],
+      rules: [],
+      searched: 1,
+      candidates: [
+        {
+          code: "IB130N",
+          outcomes: Array.from({ length: rows }, (_, i) => ({
+            dsv_outcome: `mål ${i + 1}`,
+          })),
+        },
+      ],
+    })
+
+    sse.event({ type: "assessment", assessment: card(1), writing: "IB130N" })
+    await settle()
+    expect(result.current.partialAssessment?.candidates[0].outcomes).toHaveLength(1)
+    expect(result.current.writingCode).toBe("IB130N")
+    // The model is writing the card, not thinking.
+    expect(result.current.thinkingActive).toBe(false)
+
+    sse.event({ type: "assessment", assessment: card(3), writing: "IB130N" })
+    await settle()
+    expect(result.current.partialAssessment?.candidates[0].outcomes).toHaveLength(3)
+
+    sse.close()
+    await act(async () => void (await finished))
+  })
+
   it("drops the writing label as soon as prose arrives", async () => {
     const { result } = renderHook(() => useChatStream("Unknown error"))
     const sse = sseResponse()

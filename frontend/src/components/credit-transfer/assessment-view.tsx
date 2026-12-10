@@ -56,11 +56,27 @@ function Cite({ href, label, page }: { href: string | null; label: string; page:
  * candidate DSV course (facts, outcome-by-outcome mapping, overlap), weak
  * candidates collapsed, what SU's rules say about the application, and the
  * plans searched without a match.
+ *
+ * `writing` is the plan code of the card the model is still writing,
+ * while the reply streams. That card is always shown open and without a
+ * verdict, because the verdict is written after the tables it belongs to
+ * and a card short of it would otherwise read as "no overlap".
  */
-export function AssessmentView({ assessment }: { assessment: CaseAssessment }) {
+export function AssessmentView({
+  assessment,
+  writing,
+}: {
+  assessment: CaseAssessment
+  writing?: string | null
+}) {
   const { t } = useTranslation("student")
-  const strong = assessment.candidates.filter((c) => c.verdict !== "none")
-  const weak = assessment.candidates.filter((c) => c.verdict === "none")
+  const unfinished = (c: AssessmentCandidate) => c.code === writing
+  const strong = assessment.candidates.filter(
+    (c) => c.verdict !== "none" || unfinished(c),
+  )
+  const weak = assessment.candidates.filter(
+    (c) => c.verdict === "none" && !unfinished(c),
+  )
   return (
     <div className="space-y-3 text-sm" data-assessment>
       {assessment.summary && <p>{assessment.summary}</p>}
@@ -71,7 +87,12 @@ export function AssessmentView({ assessment }: { assessment: CaseAssessment }) {
         <p className="text-muted-foreground">{t("creditTransfer.assessment.noCandidates")}</p>
       )}
       {strong.map((c) => (
-        <CandidateCard key={c.code} candidate={c} defaultOpen />
+        <CandidateCard
+          key={c.code}
+          candidate={c}
+          defaultOpen
+          writing={unfinished(c)}
+        />
       ))}
       {weak.map((c) => (
         <CandidateCard key={c.code} candidate={c} defaultOpen={false} />
@@ -142,9 +163,12 @@ function ExternalFacts({ course }: { course: ExternalCourse }) {
 function CandidateCard({
   candidate: c,
   defaultOpen,
+  writing = false,
 }: {
   candidate: AssessmentCandidate
   defaultOpen: boolean
+  /** Still being written: no verdict yet, and it cannot be collapsed. */
+  writing?: boolean
 }) {
   const { t } = useTranslation("student")
   const credits = useCredits()
@@ -186,10 +210,16 @@ function CandidateCard({
             {t("creditTransfer.assessment.planVersion", { version: c.plan_version })}
           </span>
         </h2>
-        <StatusBadge tone={VERDICT_TONE[c.verdict]}>{verdictText}</StatusBadge>
+        {writing ? (
+          <span className="text-xs text-muted-foreground">
+            {t("creditTransfer.assessment.writingCard")}
+          </span>
+        ) : (
+          <StatusBadge tone={VERDICT_TONE[c.verdict]}>{verdictText}</StatusBadge>
+        )}
       </div>
 
-      {!open && (
+      {!open && !writing && (
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-muted-foreground">
           <span>{c.overlap_note || c.verdict_reason}</span>
           <button
@@ -205,7 +235,7 @@ function CandidateCard({
         </div>
       )}
 
-      <div id={bodyId} hidden={!open} className="space-y-3 px-4 py-3">
+      <div id={bodyId} hidden={!open && !writing} className="space-y-3 px-4 py-3">
         {!defaultOpen && (
           <button
             type="button"
@@ -300,6 +330,7 @@ function CandidateCard({
               course: externalLabel,
             })}
             emptyLabel={t("creditTransfer.assessment.noCorresponding")}
+            writing={writing}
           />
         )}
 
@@ -320,6 +351,7 @@ function CandidateCard({
               course: externalLabel,
             })}
             emptyLabel={t("creditTransfer.assessment.noCorrespondingContent")}
+            writing={writing}
           />
         )}
 
@@ -359,6 +391,7 @@ function CoverageTable({
   dsvHeading,
   externalHeading,
   emptyLabel,
+  writing = false,
 }: {
   candidate: AssessmentCandidate
   rows: CoverageRow[]
@@ -366,6 +399,13 @@ function CoverageTable({
   dsvHeading: string
   externalHeading: string
   emptyLabel: string
+  /**
+   * The card is still being written. A row arrives field by field, so
+   * one that has no external text yet may simply not have reached it:
+   * the cell stays blank until the card is finished rather than saying
+   * there is no counterpart.
+   */
+  writing?: boolean
 }) {
   const { t } = useTranslation("student")
   const externalLabel = c.external_file.replace(/\.[^.]+$/, "")
@@ -400,7 +440,10 @@ function CoverageTable({
                 <Cite href={c.plan_url} label={c.code} page={row.dsvPage} />
               </td>
               <td className="py-2 pr-3">
-                {row.external ?? <span className="text-muted-foreground">{emptyLabel}</span>}
+                {row.external ??
+                  (writing ? null : (
+                    <span className="text-muted-foreground">{emptyLabel}</span>
+                  ))}
                 {row.external && (
                   <Cite href={c.external_url} label={externalLabel} page={row.externalPage} />
                 )}

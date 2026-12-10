@@ -682,7 +682,7 @@ def credit_transfer() -> graphviz.Digraph:
 
     # One chat turn. Staff attach the external syllabus; the turn runs the
     # workspace's ordinary strategy, with the corpus in place of the
-    # shared-index seed and a schema-bound reply in place of a stream.
+    # shared-index seed and the answer read out of a schema-bound reply.
     with g.subgraph(name="cluster_input") as c:
         c.attr(label="Staff turn", **CLUSTER_BASE)
         _box(c, "retention", "case_retention::sweep", icon="rust",
@@ -711,7 +711,7 @@ def credit_transfer() -> graphviz.Digraph:
         _box(c, "research", "research phase", shape="diamond", bold=False,
              subtitle="tool_use_enabled: document + rule tools,<BR/>search_plans, get_plan (corpus up to 10)")
         _box(c, "reply", "credit_transfer_reply",
-             subtitle="one schema-bound call:<BR/>answer | comparison<BR/>(FLARE restarts skipped)")
+             subtitle="one schema-bound call:<BR/>answer | comparison;<BR/>streamed: answer token by token,<BR/>a comparison names each candidate<BR/>(FLARE restarts skipped)")
         c.edge("prompt", "research")
         c.edge("research", "reply", label="writeup reads\nthe grown corpus")
 

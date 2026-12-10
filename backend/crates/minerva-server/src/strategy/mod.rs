@@ -3,6 +3,7 @@ pub mod credit_transfer;
 pub mod extraction_guard;
 pub mod figures;
 pub mod flare;
+pub mod reply_stream;
 pub mod research_phase;
 pub mod responses;
 pub mod simple;

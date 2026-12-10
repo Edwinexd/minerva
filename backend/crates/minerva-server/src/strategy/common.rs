@@ -1587,10 +1587,27 @@ pub async fn seed_chunks(
 /// minutes and came back empty.
 const REPLY_ROUTE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
 
-/// A course streams its answer while the model writes it. A credit
-/// transfer workspace asks for the reply envelope in one call instead: a
-/// strict schema decision cannot be taken from a half-streamed answer, and
-/// the client draws a comparison from the stored structure anyway.
+/// Temperature of the reply call. The judgement was made in the research
+/// phase; this call writes it down under a strict schema.
+const REPLY_TEMPERATURE: f64 = 0.2;
+
+/// A course streams its answer while the model writes it, and so does a
+/// credit transfer workspace. Its reply is one schema-bound call for the
+/// whole envelope, but the envelope is generated in schema order and
+/// `answer` sorts first (see [`super::reply_stream`]), so a written reply
+/// is read out of the stream and sent on token by token like any other
+/// chat.
+///
+/// A comparison is the one thing that cannot be streamed: its cards are
+/// drawn from the finished structure, and half an envelope builds none of
+/// it. Each candidate the model starts is reported instead, and a
+/// reasoning model's thinking goes to the thinking trace while it is the
+/// only thing happening, so the wait says what is going on rather than
+/// nothing at all.
+///
+/// `show_thinking` is false when the extraction guard withheld this
+/// turn's trace; the reasoning is then not sent, like every other part of
+/// it.
 #[allow(clippy::too_many_arguments)]
 pub async fn complete_reply(
     ctx: &super::GenerationContext,
@@ -1601,6 +1618,7 @@ pub async fn complete_reply(
     tx: &mpsc::Sender<Result<Event, AppError>>,
     full_text: &mut String,
     usage: &mut super::TurnUsage,
+    show_thinking: bool,
 ) -> Result<(), String> {
     if ctx.corpus.is_none() {
         return stream_chat_to_client(
@@ -1621,19 +1639,15 @@ pub async fn complete_reply(
     // `messages` already carries the corpus prompt this kind builds
     // (`credit_transfer::system_prompt` via the prompt builder) and the
     // conversation, so only the envelope is added here.
-    let body = serde_json::json!({
-        "temperature": 0.2,
-        "reasoning_effort": "medium",
-        "messages": messages,
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "credit_transfer_reply",
-                "strict": true,
-                "schema": super::credit_transfer::reply_schema(),
-            }
+    let response_format = serde_json::json!({
+        "type": "json_schema",
+        "json_schema": {
+            "name": "credit_transfer_reply",
+            "strict": true,
+            "schema": super::credit_transfer::reply_schema(),
         }
     });
+    let extra = serde_json::json!({ "reasoning_effort": "medium" });
     let mut routes = vec![(provider.clone(), model.to_string())];
     routes.extend(
         ctx.fallback_routes
@@ -1642,58 +1656,200 @@ pub async fn complete_reply(
     );
     let mut errors = Vec::new();
     for (route_provider, route_model) in routes {
-        let mut body = body.clone();
-        body["model"] = serde_json::Value::String(route_model.clone());
-        let route = crate::llm::UtilityModel {
-            provider: Some(route_provider.clone()),
-            model: route_model.clone(),
-        };
+        let mut raw = String::new();
+        let mut streamed = 0usize;
         let attempt = tokio::time::timeout(
             REPLY_ROUTE_TIMEOUT,
-            crate::llm::util_request(&http, &route, &body),
+            reply_route(
+                &http,
+                &route_provider,
+                &route_model,
+                messages,
+                &response_format,
+                &extra,
+                tx,
+                show_thinking,
+                &mut raw,
+                &mut streamed,
+            ),
         )
         .await
         .unwrap_or_else(|_| {
-            Some(Err(format!(
+            Err(format!(
                 "no reply within {}s",
                 REPLY_ROUTE_TIMEOUT.as_secs()
-            )))
+            ))
         });
         // An empty reply cannot be read as the envelope; the next route
         // answers instead of the turn storing nothing.
         let attempt = match attempt {
-            Some(Ok((content, _))) if content.trim().is_empty() => {
-                Some(Err("the model returned an empty reply".to_string()))
-            }
+            Ok(_) if raw.trim().is_empty() => Err("the model returned an empty reply".to_string()),
             other => other,
         };
         match attempt {
-            Some(Ok((content, served))) => {
+            Ok(served) => {
                 usage.add_answer(
                     &route_model,
                     route_provider.id(),
                     served.prompt_tokens.clamp(0, i32::MAX as i64) as i32,
                     served.completion_tokens.clamp(0, i32::MAX as i64) as i32,
                 );
-                *full_text = content;
+                // A route that cannot be streamed, or one that wrote the
+                // envelope in another order, leaves the client with
+                // nothing of a written reply; send it once here so the
+                // turn is never mute. `finalize` sends nothing.
+                if streamed == 0 {
+                    if let Some(text) = super::credit_transfer::written_answer(&raw) {
+                        let _ = tx
+                            .send(Ok(Event::default().data(
+                                serde_json::json!({"type": "token", "token": text}).to_string(),
+                            )))
+                            .await;
+                    }
+                }
+                *full_text = raw;
                 return Ok(());
             }
-            Some(Err(e)) => {
+            Err(e) => {
                 tracing::warn!(
                     provider = route_provider.id(),
                     model = %route_model,
                     error = %e,
                     "reply request failed; trying the next route"
                 );
-                errors.push(format!("{}/{}: {e}", route_provider.id(), route_model))
+                errors.push(format!("{}/{}: {e}", route_provider.id(), route_model));
+                // Once part of a written reply has reached the client,
+                // another route would write a second answer after it.
+                if streamed > 0 {
+                    break;
+                }
             }
-            None => errors.push(format!("{route_model}: provider not configured")),
         }
     }
     Err(format!(
         "the reply could not be generated: {}",
         errors.join("; ")
     ))
+}
+
+/// One route's attempt at the reply envelope.
+///
+/// The raw envelope is accumulated into `raw` whichever way it is
+/// fetched; `streamed` counts the characters of a written reply read out
+/// of the stream as it arrived, which is what decides whether a second
+/// route may be tried and whether the answer still has to be sent
+/// whole. It is counted as it goes, so a route dropped at the deadline
+/// still reports what it had written.
+///
+/// Anthropic emulates structured output with a forced tool, whose JSON
+/// arrives as `input_json_delta`, and its stream forwards only
+/// `text_delta`; streaming it would read an empty envelope. Routes that
+/// are not OpenAI-compatible therefore keep the blocking request.
+#[allow(clippy::too_many_arguments)]
+async fn reply_route(
+    http: &reqwest::Client,
+    provider: &Arc<dyn crate::llm::ChatProvider>,
+    model: &str,
+    messages: &[serde_json::Value],
+    response_format: &serde_json::Value,
+    extra: &serde_json::Value,
+    tx: &mpsc::Sender<Result<Event, AppError>>,
+    show_thinking: bool,
+    raw: &mut String,
+    streamed: &mut usize,
+) -> Result<crate::llm::ChatUsage, String> {
+    use super::reply_stream::{ReplyEvent, ReplyScanner};
+    use crate::llm::{ChatDelta, ChatRequest};
+
+    if provider.openai_endpoint().is_none() {
+        let mut body = serde_json::json!({
+            "model": model,
+            "temperature": REPLY_TEMPERATURE,
+            "messages": messages,
+            "response_format": response_format,
+        });
+        if let Some(fields) = extra.as_object() {
+            for (k, v) in fields {
+                body[k.as_str()] = v.clone();
+            }
+        }
+        let route = crate::llm::UtilityModel {
+            provider: Some(provider.clone()),
+            model: model.to_string(),
+        };
+        let (content, served) = crate::llm::util_request(http, &route, &body)
+            .await
+            .ok_or_else(|| "provider not configured".to_string())??;
+        raw.push_str(&content);
+        return Ok(served);
+    }
+
+    let (delta_tx, mut delta_rx) = mpsc::channel::<ChatDelta>(64);
+    let req = ChatRequest {
+        model,
+        messages,
+        temperature: REPLY_TEMPERATURE,
+        max_tokens: None,
+        stream: true,
+        logprobs: false,
+        response_format: Some(response_format),
+        extra: Some(extra),
+    };
+    let stream_fut = provider.stream(req, delta_tx);
+    let forward = async {
+        let mut scanner = ReplyScanner::new();
+        let mut client_connected = true;
+        // A disconnected client stops the sending, never the reading:
+        // the provider reports usage in its final frame, and the turn is
+        // billed whether or not anyone is still watching.
+        while let Some(delta) = delta_rx.recv().await {
+            // A reasoning model writes nothing a reader can use until it
+            // has thought; that thinking is the only progress there is,
+            // so it goes to the trace.
+            if let Some(reasoning) = delta.reasoning.filter(|t| !t.is_empty()) {
+                if show_thinking && client_connected {
+                    client_connected = tx
+                        .send(Ok(Event::default().data(
+                            serde_json::json!({"type": "thinking_token", "token": reasoning})
+                                .to_string(),
+                        )))
+                        .await
+                        .is_ok();
+                }
+            }
+            let Some(text) = delta.text.filter(|t| !t.is_empty()) else {
+                continue;
+            };
+            raw.push_str(&text);
+            for event in scanner.push(&text) {
+                // Counted as it is read, not at the end: a route that
+                // stalls past the deadline is dropped mid-stream, and
+                // the count is what stops a second route writing a
+                // second answer after the half one already sent.
+                if let ReplyEvent::Answer(token) = &event {
+                    *streamed += token.chars().count();
+                }
+                if !client_connected {
+                    continue;
+                }
+                let data = match event {
+                    ReplyEvent::Answer(token) => {
+                        serde_json::json!({"type": "token", "token": token})
+                    }
+                    ReplyEvent::Candidate(code) => {
+                        serde_json::json!({"type": "writing", "code": code})
+                    }
+                };
+                client_connected = tx
+                    .send(Ok(Event::default().data(data.to_string())))
+                    .await
+                    .is_ok();
+            }
+        }
+    };
+
+    let (stream_res, ()) = tokio::join!(stream_fut, forward);
+    stream_res
 }
 
 /// Stream the student-facing answer, falling back through
@@ -1958,15 +2114,10 @@ pub async fn finalize(
         None => (full_text.to_string(), None),
     };
 
-    // A credit transfer reply is not streamed (see `complete_reply`), so a
-    // written answer reaches the client here, before the turn is closed.
-    if comparison.is_none() && ctx.corpus.is_some() {
-        let _ = tx
-            .send(Ok(Event::default().data(
-                serde_json::json!({"type": "token", "token": text}).to_string(),
-            )))
-            .await;
-    }
+    // A credit transfer reply streams while the model writes it, and
+    // `complete_reply` sends a written one whole when its route could not
+    // be streamed. Nothing is sent here, or the client would show the
+    // answer twice.
 
     let assistant_msg_id = uuid::Uuid::new_v4();
     let inserted = minerva_db::queries::conversations::insert_message(

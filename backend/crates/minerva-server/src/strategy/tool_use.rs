@@ -368,6 +368,7 @@ pub async fn run(
         &figures,
         &tx,
         &mut usage,
+        !disclosure.withheld(),
     )
     .await
     {

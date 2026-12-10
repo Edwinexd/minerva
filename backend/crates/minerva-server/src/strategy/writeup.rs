@@ -140,6 +140,7 @@ pub fn build_writeup_system_prompt(
 /// channel as `{"type":"token", ...}`, adds the call's tokens to
 /// `usage` under the route that answered, and returns the full
 /// accumulated text.
+#[allow(clippy::too_many_arguments)]
 pub async fn run(
     ctx: &GenerationContext,
     chunks: &[RagChunk],
@@ -148,6 +149,9 @@ pub async fn run(
     figures: &[super::figures::FigureHit],
     tx: &mpsc::Sender<Result<Event, AppError>>,
     usage: &mut super::TurnUsage,
+    // False when the extraction guard withheld this turn's trace, so a
+    // reasoning model's thinking is not streamed either.
+    show_thinking: bool,
 ) -> Result<String, AppError> {
     let mut system = build_writeup_system_prompt(
         &ctx.course_name,
@@ -182,6 +186,7 @@ pub async fn run(
         tx,
         &mut full_text,
         usage,
+        show_thinking,
     )
     .await
     .map_err(AppError::Internal)?;

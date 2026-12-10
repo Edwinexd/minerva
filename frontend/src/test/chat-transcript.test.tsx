@@ -40,4 +40,36 @@ describe("ChatTranscript", () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 864, behavior: "smooth" })
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
+
+  it("says what the reply is working on while it has no prose to show", () => {
+    const scrollContainerRef = {
+      current: { scrollHeight: 0, scrollTo: vi.fn() },
+    } as unknown as RefObject<HTMLElement | null>
+    const props = {
+      scrollContainerRef,
+      messages: [] as ChatBubbleMessage[],
+      isLoading: false,
+      pendingUserMsg: null,
+      streaming: true,
+      streamedTokens: "",
+      error: null,
+      bubbleLabels,
+      assistantResponseLabel: "Assistant response",
+    }
+
+    const bare = render(<ChatTranscript {...props} />)
+    expect(bare.getByLabelText("Assistant response")).toHaveTextContent(
+      "Assistant response",
+    )
+    bare.unmount()
+
+    // The label replaces the generic one for a screen reader too: the
+    // bouncing dots are decorative, so it is the only thing announced.
+    const writing = render(
+      <ChatTranscript {...props} writingLabel="Comparing IB440C..." />,
+    )
+    const bubble = writing.getByLabelText("Assistant response")
+    expect(bubble).toHaveTextContent("Comparing IB440C...")
+    expect(bubble).not.toHaveTextContent("Assistant response")
+  })
 })

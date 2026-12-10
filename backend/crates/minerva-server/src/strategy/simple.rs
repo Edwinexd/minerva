@@ -184,6 +184,8 @@ pub async fn run(ctx: GenerationContext, tx: mpsc::Sender<Result<Event, AppError
         &tx,
         &mut full_text,
         &mut usage,
+        // No research phase here, so no guard decision to respect.
+        true,
     )
     .await
     {

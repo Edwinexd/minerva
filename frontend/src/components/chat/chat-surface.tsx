@@ -73,6 +73,12 @@ export interface ChatSurfaceLabels {
   // Visually-hidden page heading (the surface has no visible one)
   heading: string
   assistantResponse: string
+  /**
+   * What to show while a credit transfer comparison is being written,
+   * given the plan code it has reached. A comparison cannot stream into
+   * its cards, so this names the candidate instead of bare dots.
+   */
+  writingCandidate: (code: string) => string
   // useChatStream's fallback when an SSE error has no message
   unknownError: string
   // Composer
@@ -712,6 +718,9 @@ export function ChatSurface<M extends ChatBubbleMessage>({
                 thinkingActive={stream.thinkingActive}
                 thinkingDurationMs={stream.thinkingDurationMs}
                 thinkingHidden={stream.thinkingHidden}
+                writingLabel={
+                  stream.writingCode ? labels.writingCandidate(stream.writingCode) : null
+                }
                 bubbleLabels={labels.bubble}
                 thinkingLabels={labels.thinking}
                 getPersistedThinking={getThinking}

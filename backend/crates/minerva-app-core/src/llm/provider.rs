@@ -188,24 +188,30 @@ pub fn adapt_body(body: &mut Value, provider_id: &str) {
 /// OpenAI `response_format` structured output.
 const ANTHROPIC_STRUCTURED_TOOL: &str = "structured_output";
 
-/// Whether an OpenAI-compatible stream delta carries reasoning text.
-/// Providers name the field differently (`reasoning` on Cerebras and
-/// OpenRouter, `reasoning_content` on vLLM and DeepSeek).
-fn has_reasoning_delta(delta: &Value) -> bool {
+/// Reasoning text in an OpenAI-compatible stream delta, if it carries
+/// any. Providers name the field differently (`reasoning` on Cerebras
+/// and OpenRouter, `reasoning_content` on vLLM and DeepSeek).
+fn reasoning_delta(delta: &Value) -> Option<&str> {
     ["reasoning", "reasoning_content"]
         .iter()
-        .any(|k| delta[k].as_str().is_some_and(|t| !t.is_empty()))
+        .find_map(|k| delta[k].as_str())
+        .filter(|t| !t.is_empty())
 }
 
 /// One normalized streaming delta from any provider.
 ///
-/// A delta with no `text` marks the first streamed reasoning, sent once
-/// per stream so the caller can time generation from its first token even
-/// when the reasoning itself is not shown.
+/// A delta with no `text` carries the model's reasoning, so the caller
+/// can time generation from its first token even when the reasoning is
+/// not shown, and can show it while nothing else is happening: a
+/// schema-bound reply writes nothing a reader can use until its
+/// reasoning is done (`strategy::common::reply_route`).
 #[derive(Debug, Clone, Default)]
 pub struct ChatDelta {
     pub text: Option<String>,
     pub logprob: Option<f32>,
+    /// Reasoning the model streamed, when the provider sends it.
+    /// Callers that only forward the answer ignore it.
+    pub reasoning: Option<String>,
 }
 
 /// Final token usage, normalized across providers.
@@ -716,7 +722,6 @@ impl ChatProvider for OpenAiCompatibleProvider {
 
         let mut framer = SseFramer::new(response.bytes_stream());
         let mut usage = ChatUsage::default();
-        let mut reasoning_signalled = false;
 
         // `None` is a stream closed without [DONE].
         while let Some(line) = framer.next_line(&self.id).await? {
@@ -734,9 +739,15 @@ impl ChatProvider for OpenAiCompatibleProvider {
                         return Err(msg);
                     }
 
-                    if !reasoning_signalled && has_reasoning_delta(&parsed["choices"][0]["delta"]) {
-                        reasoning_signalled = true;
-                        if delta_tx.send(ChatDelta::default()).await.is_err() {
+                    if let Some(reasoning) = reasoning_delta(&parsed["choices"][0]["delta"]) {
+                        if delta_tx
+                            .send(ChatDelta {
+                                reasoning: Some(reasoning.to_string()),
+                                ..ChatDelta::default()
+                            })
+                            .await
+                            .is_err()
+                        {
                             return Err("delta receiver dropped".to_string());
                         }
                     }
@@ -749,6 +760,7 @@ impl ChatProvider for OpenAiCompatibleProvider {
                             .send(ChatDelta {
                                 text: Some(text.to_string()),
                                 logprob,
+                                ..ChatDelta::default()
                             })
                             .await
                             .is_err()
@@ -1003,7 +1015,6 @@ impl ChatProvider for AnthropicProvider {
 
         let mut framer = SseFramer::new(response.bytes_stream());
         let mut usage = ChatUsage::default();
-        let mut reasoning_signalled = false;
 
         while let Some(line) = framer.next_line(&self.id).await? {
             // Anthropic SSE interleaves `event: <type>` and
@@ -1032,7 +1043,7 @@ impl ChatProvider for AnthropicProvider {
                         if delta_tx
                             .send(ChatDelta {
                                 text: Some(text.to_string()),
-                                logprob: None,
+                                ..ChatDelta::default()
                             })
                             .await
                             .is_err()
@@ -1042,13 +1053,20 @@ impl ChatProvider for AnthropicProvider {
                     }
                 }
                 Some("content_block_delta")
-                    if !reasoning_signalled
-                        && parsed.pointer("/delta/type").and_then(|t| t.as_str())
-                            == Some("thinking_delta") =>
+                    if parsed.pointer("/delta/type").and_then(|t| t.as_str())
+                        == Some("thinking_delta") =>
                 {
-                    reasoning_signalled = true;
-                    if delta_tx.send(ChatDelta::default()).await.is_err() {
-                        return Err("delta receiver dropped".to_string());
+                    if let Some(text) = parsed.pointer("/delta/thinking").and_then(|t| t.as_str()) {
+                        if delta_tx
+                            .send(ChatDelta {
+                                reasoning: Some(text.to_string()),
+                                ..ChatDelta::default()
+                            })
+                            .await
+                            .is_err()
+                        {
+                            return Err("delta receiver dropped".to_string());
+                        }
                     }
                 }
                 Some("message_delta") => {
@@ -1192,15 +1210,19 @@ mod tests {
 
     #[test]
     fn reasoning_delta_fields() {
-        assert!(has_reasoning_delta(
-            &serde_json::json!({"reasoning": "Let"})
-        ));
-        assert!(has_reasoning_delta(
-            &serde_json::json!({"reasoning_content": "Let"})
-        ));
-        assert!(!has_reasoning_delta(&serde_json::json!({"reasoning": ""})));
-        assert!(!has_reasoning_delta(&serde_json::json!({"content": "Hi"})));
-        assert!(!has_reasoning_delta(&Value::Null));
+        // The text itself is forwarded, so a reply with nothing else to
+        // show can show the model thinking.
+        assert_eq!(
+            reasoning_delta(&serde_json::json!({"reasoning": "Let"})),
+            Some("Let")
+        );
+        assert_eq!(
+            reasoning_delta(&serde_json::json!({"reasoning_content": "Let"})),
+            Some("Let")
+        );
+        assert_eq!(reasoning_delta(&serde_json::json!({"reasoning": ""})), None);
+        assert_eq!(reasoning_delta(&serde_json::json!({"content": "Hi"})), None);
+        assert_eq!(reasoning_delta(&Value::Null), None);
     }
 
     #[test]

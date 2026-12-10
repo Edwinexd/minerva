@@ -601,6 +601,17 @@ fn finish_reply(
     }
 }
 
+/// The prose of a written reply, or `None` when the envelope carries a
+/// comparison (or cannot be read). `complete_reply` sends this to the
+/// client for the one route it could not stream, so the parsing of the
+/// envelope stays in this module.
+pub(crate) fn written_answer(raw: &str) -> Option<String> {
+    match parse(raw).ok()? {
+        Reply::Answer(text) => Some(text),
+        Reply::Comparison(_) => None,
+    }
+}
+
 /// What the model may reply; see [`SYSTEM_PROMPT`].
 enum Reply {
     /// A written reply, shown as Markdown.
@@ -2291,6 +2302,8 @@ mod tests {
             Reply::Answer(text) => assert!(text.starts_with("Nivån avgörs")),
             Reply::Comparison(_) => panic!("an answer was read as a comparison"),
         }
+        // The route that cannot be streamed sends it whole from here.
+        assert!(written_answer(raw).unwrap().starts_with("Nivån avgörs"));
     }
 
     #[test]
@@ -2305,6 +2318,8 @@ mod tests {
             Reply::Comparison(m) => assert_eq!(m.candidates.len(), 2),
             Reply::Answer(_) => panic!("a comparison was read as an answer"),
         }
+        // Nothing to send as prose: the cards carry it.
+        assert_eq!(written_answer(&raw), None);
     }
 
     #[test]

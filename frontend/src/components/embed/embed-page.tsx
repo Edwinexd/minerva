@@ -730,6 +730,8 @@ function EmbedChatWindow({
       toolCallsAriaLabel: t("embed.toolCallsAriaLabel"),
     },
     assistantResponse: t("embed.assistantResponseLabel"),
+    writingCandidate: (code: string) =>
+      t("student:creditTransfer.assessment.writingCandidate", { code }),
     unknownError: t("embed.unknownError"),
     send: t("embed.send"),
     askInNewChat: tStudent("limit.askInNewChat"),

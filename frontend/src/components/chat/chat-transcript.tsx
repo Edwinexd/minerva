@@ -66,6 +66,13 @@ export interface ChatTranscriptProps<M extends ChatBubbleMessage> {
   thinkingTokens?: string
   /** Tool-call events emitted during the research phase. */
   toolEvents?: ToolEvent[]
+  /**
+   * What the reply is working on, when it can say: a credit transfer
+   * comparison names the candidate it is writing, since its cards can
+   * only be drawn from the finished reply. Shown in place of the bare
+   * dots; `null` on every other turn.
+   */
+  writingLabel?: string | null
   /** True while research phase is active. */
   thinkingActive?: boolean
   /**
@@ -113,6 +120,7 @@ export function ChatTranscript<M extends ChatBubbleMessage>({
   error,
   thinkingTokens,
   toolEvents,
+  writingLabel,
   thinkingActive,
   thinkingDurationMs,
   thinkingHidden,
@@ -299,7 +307,12 @@ export function ChatTranscript<M extends ChatBubbleMessage>({
                 />
               ) : (
                 <>
-                  <span className="sr-only">{assistantResponseLabel}</span>
+                  <span className="sr-only">{writingLabel || assistantResponseLabel}</span>
+                  {writingLabel && (
+                    <span aria-hidden="true" className="text-sm text-muted-foreground">
+                      {writingLabel}
+                    </span>
+                  )}
                   <div className="flex gap-1" aria-hidden="true">
                     <div className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:0ms]" />
                     <div className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:150ms]" />

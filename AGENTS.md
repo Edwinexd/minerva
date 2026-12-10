@@ -631,11 +631,24 @@ teacher checks read the same view.
     cache-friendly prefix and the turn's message carries only the note.
   - The reply is one schema-bound call (`common::complete_reply`, name
     `credit_transfer_reply`): `respond_with` is `answer` or `comparison`,
-    and the unused field carries its empty shape. A course streams its
-    answer instead; a schema-bound reply cannot be built from a
-    half-streamed one, and the cards are drawn from the stored structure.
-    A written answer is sent to the client as one token event before the
-    turn closes.
+    and the unused field carries its empty shape. It is streamed like
+    any other chat. `serde_json` sorts a map's keys, so the schema (and
+    with it a strict provider's generation order) puts `answer` first:
+    `strategy::reply_stream` scans the arriving envelope and sends a
+    written answer on token by token, and reports each candidate a
+    comparison opens as a `writing` event, that being the only progress
+    a comparison can show (its cards are drawn from the finished
+    structure, which half an envelope builds none of). A reasoning
+    model's thinking on this call goes to the thinking trace as
+    `thinking_token`, reopening the disclosure, so the wait says what is
+    happening; only the research phase's trace is persisted. The trace
+    is withheld when the extraction guard withheld the turn's.
+    Anthropic is the one route that cannot be streamed here (it emulates
+    structured output with a forced tool, whose JSON arrives as
+    `input_json_delta`, which its stream does not forward), so routes
+    that are not OpenAI-compatible keep the blocking request and a
+    written answer is then sent whole. A route may only be fallen back
+    from before it has streamed any of the answer.
   - `common::finalize` reads the envelope into the message text plus a
     checked comparison, which it stores in `case_assessments` (and names a
     chat by its external course when the comparison opens it). So every

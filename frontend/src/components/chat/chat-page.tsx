@@ -491,6 +491,8 @@ export function ChatWindow({
       toolCallsAriaLabel: t("chat.toolCallsAriaLabel"),
     },
     assistantResponse: t("chat.assistantResponseLabel"),
+    writingCandidate: (code: string) =>
+      t("student:creditTransfer.assessment.writingCandidate", { code }),
     unknownError: t("chat.unknownError"),
     send: t("chat.send"),
     askInNewChat: t("limit.askInNewChat"),

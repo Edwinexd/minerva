@@ -251,6 +251,7 @@
       "level": "Level",
       "outcomesCovered": "Outcomes covered",
       "contentCovered": "Content covered",
+      "writingCandidate": "Comparing {{code}}...",
       "coveredOf": "{{covered}} of {{total}}",
       "partlyCount_one": "({{count}} partly)",
       "partlyCount_other": "({{count}} partly)",

@@ -27,6 +27,11 @@ export interface ChatStreamState {
    * backend emits a `thinking_done` event; the frontend keeps this
    * buffer around so the user can still expand the "Thinking"
    * disclosure under the assistant reply.
+   *
+   * A reasoning model's thinking on the reply call arrives the same
+   * way, after `thinking_done`, and reopens the disclosure: on a
+   * schema-bound reply it is the only progress there is to show. Only
+   * the research phase is persisted, so a refresh keeps that half.
    */
   thinkingTokens: string
   /**
@@ -37,8 +42,9 @@ export interface ChatStreamState {
   toolEvents: ToolEvent[]
   /**
    * True between `thinking_started` (implicit at the first
-   * thinking_token) and `thinking_done`. Lets the UI dim the chat
-   * answer area until writeup tokens start flowing.
+   * thinking_token) and `thinking_done`, and again while the reply
+   * call streams reasoning. Lets the UI dim the chat answer area
+   * until writeup tokens start flowing.
    */
   thinkingActive: boolean
   /**
@@ -59,6 +65,14 @@ export interface ChatStreamState {
    * there's nothing to gate client-side).
    */
   thinkingHidden: boolean
+  /**
+   * Plan code of the candidate a credit transfer comparison is
+   * currently writing (`writing` SSE events). A comparison is one
+   * schema-bound reply whose cards can only be drawn once it is
+   * whole, so this is the only progress it can show; `null` for every
+   * other turn, and cleared as soon as answer tokens arrive.
+   */
+  writingCode: string | null
 }
 
 export interface ToolEvent {
@@ -127,6 +141,7 @@ export function useChatStream(
     null,
   )
   const [thinkingHidden, setThinkingHidden] = useState(false)
+  const [writingCode, setWritingCode] = useState<string | null>(null)
 
   const reset = () => {
     setStreaming(false)
@@ -138,6 +153,7 @@ export function useChatStream(
     setThinkingActive(false)
     setThinkingDurationMs(null)
     setThinkingHidden(false)
+    setWritingCode(null)
   }
 
   const send = async (
@@ -154,6 +170,7 @@ export function useChatStream(
     setThinkingActive(false)
     setThinkingDurationMs(null)
     setThinkingHidden(false)
+    setWritingCode(null)
 
     let success = true
     try {
@@ -197,6 +214,7 @@ export function useChatStream(
                   // the thinking-active flag, in case the backend
                   // didn't emit a `thinking_done` for some reason.
                   setThinkingActive(false)
+                  setWritingCode(null)
                   setStreamedTokens((prev) => prev + data.token)
                 } else if (data.type === "thinking_token") {
                   // Research-phase token (tool_use_enabled courses
@@ -239,6 +257,14 @@ export function useChatStream(
                     }
                     return next
                   })
+                } else if (data.type === "writing") {
+                  // A credit transfer comparison names each candidate
+                  // as it starts writing it, so the wait says which
+                  // plan is being compared. The model has stopped
+                  // thinking by then, so this closes the disclosure the
+                  // same way the first answer token does.
+                  setThinkingActive(false)
+                  if (typeof data.code === "string") setWritingCode(data.code)
                 } else if (data.type === "thinking_done") {
                   setThinkingActive(false)
                   if (typeof data.duration_ms === "number") {
@@ -318,6 +344,7 @@ export function useChatStream(
     thinkingActive,
     thinkingDurationMs,
     thinkingHidden,
+    writingCode,
     send,
     reset,
     setError,

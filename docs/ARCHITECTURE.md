@@ -96,9 +96,10 @@ visible token, and output tokens over the window from the first generated token
 (streamed reasoning included) to the end of the stream. The teacher's model
 picker shows each model's last-week medians from it, and the same values are
 exported as `chat_ttft_seconds` and `chat_output_tokens_per_second`. The
-scheduler's `chat_model_latency` sweep drops samples after 30 days. Credit
-transfer replies are one schema-bound call, not a stream, and FLARE restarts its
-stream mid-answer, so neither is sampled.
+scheduler's `chat_model_latency` sweep drops samples after 30 days. A credit
+transfer reply reads its visible text out of a JSON envelope, so its token
+timings are not the model's own, and FLARE restarts its stream mid-answer;
+neither is sampled.
 
 ## Service topology
 
@@ -456,6 +457,17 @@ each round, so a plan found there is compared like a seeded one. FLARE's
 restart loop is skipped: it steers retrieval from logprobs of a streamed
 prose answer. The reply is one schema-bound call
 (`credit_transfer_reply`): `respond_with` is `answer` or `comparison`.
+
+The envelope is generated in schema order, and `serde_json` sorts a
+map's keys, so `answer` comes first: `strategy::reply_stream` scans the
+arriving JSON and sends a written answer on token by token like any
+other chat. A comparison cannot be streamed, since its cards are drawn
+from the finished structure, so each candidate it opens is reported as a
+`writing` event instead, and a reasoning model's thinking on this call
+goes to the thinking trace while it is the only progress there is.
+Anthropic emulates structured output with a forced tool whose JSON its
+stream does not forward, so routes that are not OpenAI-compatible keep
+the blocking request and send a written answer whole.
 
 A comparison lays out two tables per candidate plan, built and checked
 the same way: the DSV plan's intended learning outcomes against the

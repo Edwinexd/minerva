@@ -136,7 +136,12 @@ pub struct AppState {
 impl AppState {
     pub async fn new(config: &Config) -> anyhow::Result<Self> {
         let db = minerva_db::postgres::create_pool(&config.database_url).await?;
+        Self::with_pool(config, db).await
+    }
 
+    /// [`AppState::new`] over a pool that is already connected and
+    /// migrated (a `sqlx::test` database, say).
+    pub async fn with_pool(config: &Config, db: PgPool) -> anyhow::Result<Self> {
         let qdrant = minerva_db::qdrant::create_client(&config.qdrant_url)
             .await
             .map_err(|e| anyhow::anyhow!("qdrant connection failed: {}", e))?;

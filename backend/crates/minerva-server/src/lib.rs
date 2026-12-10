@@ -57,6 +57,21 @@ fn init_tracing() {
         .init();
 }
 
+/// Every route the api serves, before the SPA fallback and the
+/// metrics / CORS / trace layers.
+pub fn app_router(state: &state::AppState) -> Router<state::AppState> {
+    Router::new()
+        .nest("/api", routes::api_router(state.clone()))
+        // MCP endpoint and its OAuth discovery documents live at the root
+        // (clients derive the well-known URLs from the issuer / resource).
+        .merge(routes::mcp::router())
+        .merge(routes::oauth::well_known_router())
+        .nest(
+            "/lti",
+            routes::lti::public_router().with_state(state.clone()),
+        )
+}
+
 /// API binary entrypoint. Boots HTTP routes, the worker (gated on
 /// `MINERVA_RUN_WORKER`), the LTI provider, and the background
 /// backfills + benchmarks. Same body as the pre-Phase-3 `main.rs`,
@@ -336,16 +351,7 @@ pub async fn api_main() -> anyhow::Result<()> {
         }
     });
 
-    let mut app = Router::new()
-        .nest("/api", routes::api_router(state.clone()))
-        // MCP endpoint and its OAuth discovery documents live at the root
-        // (clients derive the well-known URLs from the issuer / resource).
-        .merge(routes::mcp::router())
-        .merge(routes::oauth::well_known_router())
-        .nest(
-            "/lti",
-            routes::lti::public_router().with_state(state.clone()),
-        );
+    let mut app = app_router(&state);
 
     if let Some(ref static_dir) = config.static_dir {
         let index = format!("{}/index.html", static_dir);

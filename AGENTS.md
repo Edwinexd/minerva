@@ -116,9 +116,20 @@ frontend (TypeScript AST) and the backend crates (a small Rust lexer)
 that is a path on Minerva's host, and fails unless it is a page in the
 SPA route tree, a file in `frontend/public/`, or a path the backend
 serves (`/api`, `/mcp`, `/.well-known`, `lti::public_router`).
-Interpolated values may fill any one segment. API paths are not checked
-against the backend router. A path-like string that is not a link (file
-path, LLM provider endpoint) goes in its `NOT_LINKS` with a reason.
+Interpolated values may fill any one segment; one typed as a string
+literal union expands to its members. A path-like string that is not a
+link (file path, LLM provider endpoint) goes in its `NOT_LINKS` with a
+reason.
+
+API requests are checked against the real router. The same scan writes
+every request (method and path) the frontend and backend make to
+`frontend/src/test/api-paths.json` (a file snapshot: regenerate with
+`npx vitest run src/test/links.test.ts -u`, stale fails in CI), and
+`minerva-server/tests/api_paths.rs` sends each through `app_router` as an
+admin with the service key, against a `sqlx::test` database with a course
+for every `{}`. Unmatched paths hit a marked fallback; a 405 is a wrong
+method. Base URLs handed to the Olympus worker are listed in `API_BASES`
+with the endpoints it appends. Runs in CI's `Test against Postgres` step.
 Rendered links are checked too: `routes.test.tsx` (every redirect, the
 embed header) and an `afterEach` in `pages.a11y.test.tsx`, both with
 exact matching, since a wrong id value (`/workspaces/courses/{id}`) is

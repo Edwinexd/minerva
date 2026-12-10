@@ -1,0 +1,1386 @@
+[
+  {
+    "method": "*",
+    "path": "/.well-known/oauth-protected-resource/mcp",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/embedding-benchmark",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/embedding-models",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/embedding-models/default",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/reranker-benchmark",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/reranker-models",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/admin/reranker-models/default",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/embed/courses/{}/conversations",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/embed/courses/{}/conversations/{}/message",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/embed/figures/{}",
+    "files": [
+      "backend/crates/minerva-app-core/src/visual_extraction.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/external-auth/callback",
+    "files": [
+      "backend/crates/minerva-server/src/routes/external_auth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/oauth/authorize",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/oauth/register",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/oauth/revoke",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/oauth/token",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/workspaces/{}/conversations",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/workspaces/{}/conversations/{}/attachments/{}/file",
+    "files": [
+      "backend/crates/minerva-server/src/strategy/credit_transfer.rs"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/api/workspaces/{}/conversations/{}/message",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "*",
+    "path": "/mcp",
+    "files": [
+      "backend/crates/minerva-server/src/routes/oauth.rs"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/daisy-pending/{}",
+    "files": [
+      "frontend/src/components/admin/daisy-imports-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/external-invites/{}",
+    "files": [
+      "frontend/src/components/admin/external-invites-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/integration-keys/{}",
+    "files": [
+      "frontend/src/components/admin/integration-keys-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/lti/platforms/{}",
+    "files": [
+      "frontend/src/components/admin/lti-platforms-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/role-rules/{}",
+    "files": [
+      "frontend/src/components/admin/rules-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/role-rules/conditions/{}",
+    "files": [
+      "frontend/src/components/admin/rules-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/system-defaults/{}",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/users/{}/daily-usage",
+    "files": [
+      "frontend/src/components/admin/users-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/users/{}/role-lock",
+    "files": [
+      "frontend/src/components/admin/users-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/api-keys/{}",
+    "files": [
+      "frontend/src/components/teacher/api-keys-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/canvas/{}",
+    "files": [
+      "frontend/src/components/teacher/canvas-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/lti/{}",
+    "files": [
+      "frontend/src/components/teacher/lti-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/lti/site-bindings/{}",
+    "files": [
+      "frontend/src/components/teacher/lti-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/play-designations/{}",
+    "files": [
+      "frontend/src/components/teacher/play-designations-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/courses/{}/signed-urls/{}",
+    "files": [
+      "frontend/src/components/teacher/invite-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/oauth/connections/{}",
+    "files": [
+      "frontend/src/components/teacher/assistants-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/conversations/{}/attachments/{}",
+    "files": [
+      "frontend/src/components/chat/attachments-bar.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/conversations/{}/notes/{}",
+    "files": [
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/documents/{}",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/documents/{}/kind/lock",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/documents/knowledge-graph/edges/{}/reject",
+    "files": [
+      "frontend/src/components/teacher/knowledge-graph-page.tsx"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workspaces/{}/members/{}",
+    "files": [
+      "frontend/src/components/teacher/members-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/chat-models",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/classification-stats",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/courses/merge-suggestions",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/daisy-pending",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/embedding-models",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/external-invites",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/integration-keys",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/lti/diagnostics",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/lti/platforms",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/lti/platforms/{}/bindings",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/lti/platforms/{}/nrps",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/lti/setup",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/reranker-models",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/role-rules",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/role-rules/attribute-values",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/system",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/system-defaults",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/{}/usage",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/workspaces",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/workspaces/{}/feature-flags",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/me",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/chat-models-catalog",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/api-keys",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/canvas",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/canvas/{}/files",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/lti",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/lti/nrps",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/lti/nrps/{}/runs",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/lti/setup",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/lti/site-bindings",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/play-designations",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/role-suggestions",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{}/signed-urls",
+    "files": [
+      "frontend/src/components/teacher/invite-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dev/config",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}/conversations",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}/conversations/{}",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}/conversations/pinned",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}/me",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx",
+      "frontend/src/components/root-layout.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embed/courses/{}/suggested-questions",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embedding-benchmarks",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/embedding-catalog",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/invites/{}",
+    "files": [
+      "frontend/src/components/join/join-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/lti/bind",
+    "files": [
+      "frontend/src/components/lti-bind-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/models",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/oauth/connections",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/oauth/requests/{}",
+    "files": [
+      "frontend/src/components/connect-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/play-courses-catalog",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/reranker-catalog",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/service/visual-extraction/source/{}",
+    "files": [
+      "gpu/slide-ocr/worker.py"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/teacher/usage",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/usage",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/{}",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/{}/attachments",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/{}/notes",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/all",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/feedback-stats",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/flag-kinds",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/pinned",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/conversations/topics",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/credit-transfer",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/credit-transfer/cases",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/credit-transfer/plans",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/credit-transfer/rules",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/documents",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/documents/{}/chunks",
+    "files": [
+      "frontend/src/components/teacher/rag-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/documents/knowledge-graph",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/documents/search",
+    "files": [
+      "frontend/src/components/teacher/rag-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/kg-token-usage",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/members",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/suggested-questions",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/{}/usage",
+    "files": [
+      "frontend/src/components/teacher/usage-page.tsx"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workspaces/unread-counts",
+    "files": [
+      "frontend/src/lib/queries.ts"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/courses/{}/canvas/{}/auto-sync",
+    "files": [
+      "frontend/src/components/teacher/canvas-page.tsx"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/workspaces/{}/documents/{}",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/workspaces/{}/documents/{}/kind",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/backfill-classifications",
+    "files": [
+      "frontend/src/components/admin/system-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/chat-models/refresh",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/courses/merge",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/daisy-pending/apply",
+    "files": [
+      "frontend/src/components/admin/daisy-imports-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/dev/seed",
+    "files": [
+      "frontend/src/components/admin/dev-tools-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/external-invites",
+    "files": [
+      "frontend/src/components/admin/external-invites-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/integration-keys",
+    "files": [
+      "frontend/src/components/admin/integration-keys-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/lti/platforms",
+    "files": [
+      "frontend/src/components/admin/lti-platforms-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/lti/platforms/{}/approve",
+    "files": [
+      "frontend/src/components/admin/lti-approve-platform-page.tsx",
+      "frontend/src/components/admin/lti-platforms-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/role-rules",
+    "files": [
+      "frontend/src/components/admin/rules-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/role-rules/{}/conditions",
+    "files": [
+      "frontend/src/components/admin/rules-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/workspaces/{}/archive",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/workspaces/{}/unarchive",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/workspaces/bulk",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/workspaces/bulk-archive",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/workspaces/bulk-unarchive",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/acknowledge-privacy",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/api-keys",
+    "files": [
+      "frontend/src/components/teacher/api-keys-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/canvas",
+    "files": [
+      "frontend/src/components/teacher/canvas-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/canvas/{}/sync",
+    "files": [
+      "frontend/src/components/teacher/canvas-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/canvas/lookup-courses",
+    "files": [
+      "frontend/src/components/teacher/canvas-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/lti",
+    "files": [
+      "frontend/src/components/teacher/lti-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/play-designations",
+    "files": [
+      "frontend/src/components/teacher/play-designations-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/role-suggestions/{}/approve",
+    "files": [
+      "frontend/src/components/teacher/members-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/role-suggestions/{}/decline",
+    "files": [
+      "frontend/src/components/teacher/members-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{}/signed-urls",
+    "files": [
+      "frontend/src/components/teacher/invite-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/acknowledge-privacy",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/aegis/analyze",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/aegis/rewrite",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/conversations/{}/branch",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/conversations/{}/continue",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/embed/courses/{}/conversations/{}/mark-read",
+    "files": [
+      "frontend/src/components/embed/embed-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/lti/bind",
+    "files": [
+      "frontend/src/components/lti-bind-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/oauth/requests/{}/approve",
+    "files": [
+      "frontend/src/components/connect-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/oauth/requests/{}/deny",
+    "files": [
+      "frontend/src/components/connect-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/service/visual-extraction/fail/{}",
+    "files": [
+      "gpu/slide-ocr/worker.py"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/service/visual-extraction/workers/{}/exit",
+    "files": [
+      "gpu/slide-ocr/worker.py"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/service/visual-extraction/workers/{}/next",
+    "files": [
+      "gpu/slide-ocr/worker.py"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces",
+    "files": [
+      "frontend/src/components/home/home-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/aegis/analyze",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/aegis/rewrite",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/attachments",
+    "files": [
+      "frontend/src/components/chat/attachments-bar.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/attachments/url",
+    "files": [
+      "frontend/src/components/chat/attachments-bar.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/branch",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/continue",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/feedback/{}/acknowledge",
+    "files": [
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/flags/{}/acknowledge",
+    "files": [
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/mark-read",
+    "files": [
+      "frontend/src/components/chat/chat-page.tsx",
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/{}/notes",
+    "files": [
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/attachments",
+    "files": [
+      "frontend/src/components/chat/attachments-bar.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/conversations/attachments/url",
+    "files": [
+      "frontend/src/components/chat/attachments-bar.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/documents",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/documents/{}/reclassify",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/documents/knowledge-graph/edges/{}/reject",
+    "files": [
+      "frontend/src/components/teacher/knowledge-graph-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/documents/mbz",
+    "files": [
+      "frontend/src/components/teacher/documents-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workspaces/{}/members",
+    "files": [
+      "frontend/src/components/teacher/members-page.tsx"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/lti/dynamic-register/{}/scope",
+    "files": [
+      "frontend/src/components/lti-setup-scope-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/chat-models",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/chat-models/default",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/chat-models/figure-description-default",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/chat-models/price",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/chat-models/utility-default",
+    "files": [
+      "frontend/src/components/admin/chat-models-card.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/daisy-settings/auto-apply",
+    "files": [
+      "frontend/src/components/admin/daisy-imports-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/integration-keys/{}/eppn-domains",
+    "files": [
+      "frontend/src/components/admin/integration-keys-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/lti/platforms/{}/eppn-domains",
+    "files": [
+      "frontend/src/components/admin/lti-platforms-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/role-rules/{}",
+    "files": [
+      "frontend/src/components/admin/rules-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/system-defaults",
+    "files": [
+      "frontend/src/components/admin/defaults-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{}/owner-daily-cost-limit-usd",
+    "files": [
+      "frontend/src/components/admin/users-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{}/role",
+    "files": [
+      "frontend/src/components/admin/users-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{}/suspended",
+    "files": [
+      "frontend/src/components/admin/users-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/workspaces/{}/feature-flags",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/courses/{}/lti/nrps/{}/sync-enabled",
+    "files": [
+      "frontend/src/components/teacher/lti-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/service/visual-extraction/result/{}",
+    "files": [
+      "gpu/slide-ocr/worker.py"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workspaces/{}",
+    "files": [
+      "frontend/src/components/admin/courses-page.tsx",
+      "frontend/src/components/teacher/config-page.tsx",
+      "frontend/src/components/teacher/rag-page.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workspaces/{}/conversations/{}/messages/{}/feedback",
+    "files": [
+      "frontend/src/components/message-feedback.tsx"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workspaces/{}/conversations/{}/pin",
+    "files": [
+      "frontend/src/components/teacher/conversations-page.tsx"
+    ]
+  }
+]

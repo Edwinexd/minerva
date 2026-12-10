@@ -66,8 +66,10 @@ jobs:
       # Executes SQL against the migrated schema. The sqlx macros only
       # PREPARE, which never reaches the planner, so a statement that fails
       # there (an ON CONFLICT target with no matching index) compiles fine.
+      # minerva-server's api_paths sends every request the frontend and
+      # backend make (frontend/src/test/api-paths.json) through the router.
       - name: Test against Postgres
-        run: cargo test -p minerva-db -- --ignored
+        run: cargo test -p minerva-db -p minerva-server -- --ignored
         env:
           DATABASE_URL: postgres://minerva:minerva@localhost:5432/minerva
 

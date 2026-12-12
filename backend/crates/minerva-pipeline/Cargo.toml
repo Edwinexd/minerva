@@ -25,6 +25,6 @@ sha2.workspace = true
 hex.workspace = true
 # PDF and web page text (`pdf`, `html`), re-exported from here.
 minerva-extract = { path = "../minerva-extract" }
-scraper = "0.27"
+scraper = "0.29"
 
 async-trait = "0.1"

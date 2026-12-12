@@ -49,7 +49,7 @@ qdrant-client = "1"
 # That model isn't part of `EmbeddingModel`; it goes through fastembed's
 # separate `Qwen3TextEmbedding` API. See
 # `crates/minerva-embed-engine/src/fastembed_embedder.rs`.
-fastembed = { version = "6", features = ["qwen3"] }
+fastembed = { version = "7", features = ["qwen3"] }
 candle-core = "0.11"
 # Direct hf-hub dep so the custom-ONNX loader (e.g. snowflake-arctic-embed-m-v2.0
 # via fastembed's `UserDefinedEmbeddingModel` API) can fetch model files from
@@ -99,5 +99,5 @@ prost = "0.14"
 # via `minerva-metrics`. default-features off drops the push-gateway
 # client (we only ever pull-scrape via Alloy); `http-listener` keeps the
 # built-in hyper `/metrics` server so worker / scheduler need no axum.
-metrics = "0.24"
-metrics-exporter-prometheus = { version = "0.18", default-features = false, features = ["http-listener"] }
+metrics = "0.25"
+metrics-exporter-prometheus = { version = "0.19", default-features = false, features = ["http-listener"] }

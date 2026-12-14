@@ -11,7 +11,7 @@ edition = "2021"
 [dependencies]
 tracing.workspace = true
 pdf-extract = "0.12"
-scraper = "0.27"
+scraper = "0.29"
 # Iterating `scraper`'s tree without recursion (same version scraper uses).
 ego-tree = "0.11"
 # Decoding web pages served in a legacy charset.
